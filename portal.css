@@ -1,0 +1,78 @@
+[hidden]{display:none!important}
+:root{--navy:#192536;--line:#dce3ec;--ink:#1c2e46;--blue:#235dd5}
+body{color:var(--ink);background:#f5f7fa}
+#hub,#entry,#space,#desk,#tour,#viewerBar{font-size:14px;line-height:1.55}
+:is(#hub,#entry,#space,#desk,#tour,#viewerBar) :is(button,select,input,textarea){font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:white;border-radius:7px;padding:9px 14px}
+:is(#hub,#entry,#space,#desk,#tour,#viewerBar) button:hover{background:#edf4ff;color:#1648b2}
+:is(#hub,#entry,#space,#desk,#tour,#viewerBar) button.primary{background:var(--blue);color:white;border-color:transparent}
+button.primary:hover{filter:brightness(1.12)}
+button:disabled{opacity:.5;cursor:default!important}
+:focus-visible{outline:3px solid #76adff;outline-offset:2px}
+.hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hfill{flex:1;min-width:0}
+.hsmall{font-size:12px;color:#607188}
+.hlabel{font:bold 11px/1.6 var(--font-mono);letter-spacing:2px;color:var(--blue)}
+.hlogo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;letter-spacing:-.6px}
+.hlogo svg{width:32px;height:32px}
+#entry{height:100dvh;display:grid;grid-template-columns:57% 1fr;background:white;overflow:auto}
+.hcover{position:relative;display:flex;flex-direction:column;justify-content:space-between;background:#162740;color:white;isolation:isolate;padding:6%;overflow:hidden;min-height:520px}
+.hcover>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hcover .hlabel{color:#accaff}
+.hcover h2{font-size:clamp(24px,3vw,45px);letter-spacing:1px;margin:8px 0}
+.hlogin{width:min(420px,85%);margin:auto;padding:42px 0}
+.hlogin h1{font-size:30px;margin:10px 0}
+#entry .roles{display:grid;gap:10px;margin:28px 0}
+#entry .roles button{text-align:left;padding:14px 18px;display:flex;align-items:center;gap:18px}
+#entry .roles button[aria-pressed=true]{border-color:var(--blue);background:#eff5ff;box-shadow:0 0 0 1px var(--blue)}
+.roles strong{font-size:16px;display:block}
+#entry .primary{width:100%;padding:13px}
+#hub{display:flex;height:100dvh}
+#rail{background:var(--navy);color:#eff5ff;padding:20px 12px;width:210px;display:flex;flex-direction:column;gap:6px;overflow:auto;flex:none}
+#rail .hlogo{margin:0 6px 28px}
+#rail button{display:flex;gap:13px;align-items:center;text-align:left;border:0;background:none;padding:12px;color:#d2dceb;white-space:nowrap}
+#rail button:hover,#rail button.current{background:#30435f;color:white}
+#rail button.current{box-shadow:inset 3px 0 #79acff}
+#rail svg{width:19px;height:19px;flex:none}
+#rail .hlogo svg{width:31px;height:31px}
+#rail hr{margin:14px 6px;border:0;border-bottom:1px solid #394459}
+#hub.slim #rail{width:68px}
+.slim #rail span{display:none}
+.hbody{display:flex;flex-direction:column;min-width:0;flex:1}
+#hhead,#viewerBar,#tour{background:white;border-bottom:1px solid var(--line);padding:10px 18px;flex:none}
+#hhead .hfill{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#desk{overflow:auto;flex:1;padding:clamp(16px,3vw,44px)}
+.hwrap{max-width:1360px;margin:auto}
+.hwrap h1{font-size:27px;margin:4px 0}
+.hwrap h2,#space h2{font-size:17px}
+.hpanel,.metric{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.hgrid,.metrics{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;margin-top:20px}
+.metrics{grid-template-columns:repeat(4,1fr)}
+.metric strong{font-size:27px;display:block;font-variant-numeric:tabular-nums}
+.metric small{font-size:13px;font-weight:400;margin-left:6px}
+.hpreview{height:clamp(250px,34vh,440px);position:relative;overflow:hidden;border-radius:8px;margin:16px 0;background:#edf2f8}
+.hpreview canvas{position:absolute;inset:0}
+#desk .issueLink{width:100%;padding:15px 0;display:block;text-align:left;border:0;border-top:1px solid #e6ebf2;margin-top:10px;border-radius:0}
+.issueLink b{display:block;margin-top:6px}
+.pill{font-size:12px;padding:4px 8px;color:#9d5108;background:#fff3df;border-radius:5px}
+.pill.done{background:#e1f6ed;color:#08664c}
+.pill.high{color:#ba352d;background:#ffebe9}
+.hlist{display:grid;gap:14px;margin-top:20px}
+.hlist p{margin:10px 0;white-space:pre-wrap}
+.hlist .reply{border-left:3px solid #accaff;padding-left:12px}
+#desk input{cursor:text;min-width:120px}
+#desk progress{width:100%;accent-color:var(--blue);margin:16px 0}
+.hbody .app-shell{height:auto;width:100%;min-height:0;flex:1}
+.hbody .topbar{height:auto;min-height:48px;padding:6px 12px;flex-wrap:wrap;gap:6px}
+.hbody .topbar-left,.simple .topbar,.simple .sidebar,.simple #pane3d .pane-controls> :not(#btnReset3dCam),.reader #btnImportJson,.reader #btnRevitBridge,.reader [data-tab=bridge],.reader #tab-bridge{display:none!important}
+#space{overflow:auto;background:white;width:255px;flex:none;padding:18px}
+#space select,#space button{width:100%;margin-top:10px}
+#space h2{margin-top:12px}
+#space hr{border:0;border-bottom:1px solid var(--line);margin:18px 0}
+#space p{margin:8px 0}
+#tour{border-top:1px solid var(--line)}
+#viewerBar button,#tour button,#hhead button{font-size:13px;padding:7px 10px}
+#viewerBar .chosen{color:#1648b2;background:#e7efff;border-color:#abc6ff}
+#flash{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:white;border-radius:8px;padding:12px 22px;z-index:150}
+.modal-card{max-height:95dvh;overflow:auto}
+@media(max-width:1150px){#rail{width:68px}#rail span{display:none}#hub:not(.slim) #rail{position:absolute;z-index:35;inset:0 auto 0 0;width:210px}#hub:not(.slim) #rail span{display:block}.metrics{gap:8px}.metric{padding:13px}}
+@media(max-width:900px){#entry{display:block}.hcover{height:240px;min-height:0}.hlogin{padding:22px 0}.hgrid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}#hub.slim #rail{display:none}#hhead,#viewerBar,#tour{padding:6px;gap:5px}#hhead small{display:none}#space{width:100%;max-height:210px;padding:12px}.simple .viewport-grid{flex:none;height:55dvh;min-height:340px}.simple .layout-dual{grid-template-columns:1fr;grid-template-rows:1fr 1fr;height:85dvh}.topbar .view-switcher,.pane-header,.topbar-right{max-width:100%;overflow:auto}.hbody .workspace>*{flex-shrink:0}.hbody .sidebar{flex:none}.hwrap h1{font-size:22px}.hpanel{padding:14px}.hbody .viewport-grid.layout-tri{min-height:920px}}
