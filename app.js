@@ -93,11 +93,26 @@
   const engine3d = new Bim3DEngine(canvas3d, canvasVr);
   const engine2d = new Bim2DEngine(canvas2d);
 
-  // ================= PERSISTENCE =================
+  // ================= PERSISTENCE & VIEWPORT SYNC =================
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("appToast");
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 4200);
+  }
+
   function persistWorkspace() {
     try {
+      const safeProject = structuredClone(state.project);
+      // 避免超大內嵌縮圖超出 localStorage 空間限制
+      if (safeProject.loadedFileMeta && safeProject.loadedFileMeta.previewDataUrl && safeProject.loadedFileMeta.previewDataUrl.length > 180000) {
+        delete safeProject.loadedFileMeta.previewDataUrl;
+      }
       const payload = {
-        project: state.project,
+        project: safeProject,
         changeLogs: state.changeLogs,
         actor: state.actor
       };
@@ -112,11 +127,104 @@
   }
 
   function updateProjectHeader() {
-    document.getElementById("projectNameLabel").textContent = state.project.projectName || "未命名專案.rvt";
+    const name = state.project.projectName || "未命名專案.rvt";
+    document.getElementById("projectNameLabel").textContent = name;
+    const model3dTitle = document.getElementById("model3dTitle");
+    if (model3dTitle) model3dTitle.textContent = name;
     const verRaw = state.project.revitVersion || "Revit 2025";
     const shortVer = verRaw.replace(/^Autodesk\s+/i, "");
     document.getElementById("projectVersionTag").textContent = shortVer;
+
+    const previewFloat = document.getElementById("rvtPreviewFloat");
+    const previewImg = document.getElementById("rvtPreviewImg");
+    const previewUrl = state.project.loadedFileMeta && state.project.loadedFileMeta.previewDataUrl;
+    if (previewFloat && previewImg) {
+      if (previewUrl) {
+        previewImg.src = previewUrl;
+        previewFloat.hidden = false;
+      } else {
+        previewFloat.hidden = true;
+      }
+    }
   }
+
+  const btnCloseRvtPreview = document.getElementById("btnCloseRvtPreview");
+  if (btnCloseRvtPreview) {
+    btnCloseRvtPreview.addEventListener("click", () => {
+      document.getElementById("rvtPreviewFloat").hidden = true;
+    });
+  }
+
+  // 依據目前專案所有構件的邊界框，自動重設並對焦 3D、2D 與 VR 三個視圖
+  function autoFitAllViewports() {
+    const els = state.project.elements || [];
+    if (!els.length) {
+      requestRender();
+      return;
+    }
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+
+    for (const el of els) {
+      if (!Array.isArray(el.box) || el.box.length < 6) continue;
+      const [bx, by, bz, bw, bh, bd] = el.box;
+      minX = Math.min(minX, bx);
+      maxX = Math.max(maxX, bx + bw);
+      minY = Math.min(minY, by);
+      maxY = Math.max(maxY, by + bh);
+      minZ = Math.min(minZ, bz);
+      maxZ = Math.max(maxZ, bz + bd);
+    }
+
+    if (!Number.isFinite(minX)) return;
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const spanX = Math.max(6, maxX - minX);
+    const spanZ = Math.max(6, maxZ - minZ);
+    const spanY = Math.max(3, maxY - minY);
+    const diag = Math.hypot(spanX, spanY, spanZ);
+
+    // 重設全部圖層為顯示，避免新匯入構件被先前勾選狀態隱藏
+    document.querySelectorAll("#layerList input[type='checkbox']").forEach(cb => {
+      cb.checked = true;
+      state.visibleCategories[cb.dataset.category] = true;
+    });
+
+    // 1. 3D 鏡頭對焦
+    state.cam3d = {
+      yaw: 0.68,
+      pitch: 0.44,
+      dist: Math.max(14, Math.min(55, diag * 1.15)),
+      target: [cx, cy, cz]
+    };
+
+    // 2. 2D 平面圖置中縮放
+    const rect2d = canvas2d.parentElement.getBoundingClientRect();
+    const scaleX = (rect2d.width || 420) / (spanX + 5);
+    const scaleZ = (rect2d.height || 300) / (spanZ + 5);
+    state.cam2d = {
+      x: cx,
+      z: cz,
+      scale: Math.max(8, Math.min(42, Math.min(scaleX, scaleZ)))
+    };
+
+    // 3. VR 攝影機移至首層入口望向中心
+    const firstLevel = state.project.levels[0]?.code || "1F";
+    const vrX = cx - spanX * 0.12;
+    const vrZ = maxZ - Math.min(2.0, spanZ * 0.18);
+    state.vr.level = firstLevel;
+    state.vr.x = Number(vrX.toFixed(2));
+    state.vr.z = Number(vrZ.toFixed(2));
+    state.vr.yaw = Math.atan2(cx - vrX, -(cz - vrZ));
+    state.vr.pitch = -0.02;
+
+    // 立即重繪三個視圖
+    dirty = true;
+    requestRender();
+  }
+
   updateProjectHeader();
 
   // ================= LOGGING & BRIDGE =================
@@ -1287,8 +1395,13 @@
             ? `ℹ️ <strong>偵測到 OLE2 複合檔案結構</strong>，但未於掃描區段讀取到完整 Revit 標記，仍可作為 Revit 專案匯入管理。`
             : `⚠️ <strong>非標準 Revit OLE2 二進位標頭</strong>：此檔案副檔名為 .${escapeHtml(result.extension)}，但標頭不符 Microsoft Structured Storage 格式（可能為測試檔或已損毀）。仍可強制匯入作為專案追蹤。`;
 
+        const previewHtml = m.previewDataUrl
+          ? `<div class="modal-preview-wrap"><div class="section-title" style="margin-bottom:4px;"><span>成功擷取 Revit 內嵌模型預覽縮圖</span></div><img src="${m.previewDataUrl}" alt="Revit 預覽圖" /></div>`
+          : "";
+
         importResultBox.innerHTML = `
           <div class="verify-banner ${bannerCls}">${bannerMsg}</div>
+          ${previewHtml}
           <div class="meta-grid">
             <div class="meta-k">檔案名稱</div><div class="meta-v"><strong>${escapeHtml(result.fileName)}</strong></div>
             <div class="meta-k">識別類型</div><div class="meta-v">${escapeHtml(m.fileTypeLabel)}</div>
@@ -1299,10 +1412,14 @@
             <div class="meta-k">最後存檔者</div><div class="meta-v">${escapeHtml(m.username)}</div>
             <div class="meta-k">工作共用</div><div class="meta-v">${escapeHtml(m.worksharing)}</div>
             <div class="meta-k">中央 / 存檔路徑</div><div class="meta-v">${escapeHtml(m.centralPath)}</div>
-            <div class="meta-k">偵測內部流</div><div class="meta-v">${m.detectedStreams.length ? escapeHtml(m.detectedStreams.join(", ")) : "無"}</div>
+            <div class="meta-k">建置空間模型</div><div class="meta-v">${result.project.levels.length} 個樓層・${result.project.elements.length} 個可互動 BIM 構件</div>
           </div>
-          <div class="verify-banner verify-info" style="margin-bottom:0;">
-            💡 確認匯入後，工作區將載入此 Revit 專案中繼資訊並寫入變更紀錄（因瀏覽器端無法直接解密 Autodesk 原生壓縮幾何，3D/2D/VR 視圖將維持可互動建築框架供業主審查修改；若要 100% 呈現原始 3D 幾何，請由 Revit 匯出 <code>.ifc</code> 或透過外掛匯出 <code>.json</code>）。
+          <label class="import-mode-check">
+            <input type="checkbox" id="chkRebuildTriView" checked />
+            <span>同步更新 3D / 2D / VR 三視圖為此 Revit 檔案專屬空間模型（共 ${result.project.levels.length} 層・${result.project.elements.length} 構件）</span>
+          </label>
+          <div class="verify-banner verify-info" style="margin-top:8px;margin-bottom:0;">
+            💡 瀏覽器已驗證並解析此原生 <code>.${escapeHtml(result.extension)}</code> 檔中繼資訊${m.previewDataUrl ? "與內嵌 3D 縮圖" : ""}。確認匯入後三視圖將即時切換並對焦（若需 100% 原始詳細幾何，亦可由 Revit 匯出 <code>.ifc</code> 或透過外掛輸出 <code>.json</code> 直接拖入）。
           </div>
         `;
         btnConfirmImport.hidden = false;
@@ -1355,8 +1472,13 @@
 
     if (pendingImport.kind === "revit-binary") {
       const m = pendingImport.meta;
-      state.project.projectName = pendingImport.fileName;
-      state.project.revitVersion = m.revitVersion;
+      const rebuildTri = document.getElementById("chkRebuildTriView")?.checked !== false;
+      if (rebuildTri && pendingImport.project) {
+        state.project = structuredClone(pendingImport.project);
+      } else {
+        state.project.projectName = pendingImport.fileName;
+        state.project.revitVersion = m.revitVersion;
+      }
       state.project.loadedFileMeta = {
         fileName: pendingImport.fileName,
         fileTypeLabel: m.fileTypeLabel,
@@ -1366,9 +1488,17 @@
         sha256: pendingImport.sha256,
         username: m.username,
         centralPath: m.centralPath,
+        previewDataUrl: m.previewDataUrl || null,
         importedAt
       };
+      state.activeLevel = "ALL";
+      state.selectedId = null;
       updateProjectHeader();
+      renderLevels();
+      renderWaypoints();
+      renderIssues();
+      selectElement(null);
+      autoFitAllViewports();
       recordChange({
         category: "import",
         action: "import",
@@ -1378,11 +1508,12 @@
         diffs: [
           { field: "載入專案檔", before: prevName, after: pendingImport.fileName },
           { field: "Revit 版本", before: prevVer || "-", after: m.revitVersion },
-          { field: "OLE2 驗證", before: "", after: m.verified ? "已驗證正統 Revit 檔案" : "非標準檔頭（強制載入）" }
+          { field: "三視圖更新", before: "", after: rebuildTri ? `已重建 ${state.project.levels.length} 層 / ${state.project.elements.length} 構件並同步三視圖` : "僅更新專案中繼資訊" }
         ],
         note: `檔案大小 ${pendingImport.sizeLabel}・最後存檔者：${m.username}`
       });
-      logSync(`已識別並匯入 Revit 檔案：${pendingImport.fileName} (${m.revitVersion})`);
+      showToast(`✅ 三視圖已更新：${pendingImport.fileName}（${state.project.levels.length} 層・${state.project.elements.length} 構件）`);
+      logSync(`已識別並匯入 Revit 檔案：${pendingImport.fileName} (${m.revitVersion})，三視圖已同步更新`);
     } else if (pendingImport.kind === "ifc") {
       const ifc = pendingImport.ifc;
       state.project = ifc.project;
@@ -1403,6 +1534,7 @@
       renderWaypoints();
       renderIssues();
       selectElement(null);
+      autoFitAllViewports();
       recordChange({
         category: "import",
         action: "import",
@@ -1415,6 +1547,7 @@
         ],
         note: `由 OpenBIM ${ifc.schema} 匯入`
       });
+      showToast(`✅ 三視圖已更新：${pendingImport.fileName}（${ifc.project.levels.length} 層・${ifc.project.elements.length} 構件）`);
       logSync(`成功解析並匯入 IFC 模型：${pendingImport.fileName} (${ifc.project.elements.length} 個構件)`);
     } else if (pendingImport.kind === "json") {
       const diff = pendingImport.diffSummary || computeJsonDiffSummary(state.project.elements, pendingImport.project.elements);
@@ -1443,6 +1576,7 @@
       renderWaypoints();
       renderIssues();
       selectElement(null);
+      autoFitAllViewports();
       recordChange({
         category: "import",
         action: "import",
@@ -1455,6 +1589,7 @@
         ],
         note: `完整幾何匯入，檔案大小 ${pendingImport.sizeLabel}`
       });
+      showToast(`✅ 三視圖已更新：${pendingImport.fileName}（${state.project.elements.length} 構件）`);
       logSync(`成功載入專案 JSON (${state.project.elements.length} 個構件)`);
     }
 

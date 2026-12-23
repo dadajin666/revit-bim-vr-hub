@@ -156,7 +156,7 @@
           <div class="pane-header">
             <div class="pane-title">
               <span class="pane-tag tag-3d">3D BIM</span>
-              <span>建築模型</span>
+              <span id="model3dTitle">建築模型</span>
             </div>
             <div class="pane-controls">
               <div class="segmented" id="renderModeGroup">
@@ -176,6 +176,13 @@
             <canvas id="canvas3d"></canvas>
             <div class="hud-overlay hud-bottom-left">
               <span id="hud3dInfo">視角: 等角 | 構件數: --</span>
+            </div>
+            <div class="rvt-preview-float" id="rvtPreviewFloat" hidden>
+              <div class="rvt-preview-head">
+                <span>Revit 內嵌縮圖</span>
+                <button type="button" class="hud-close" id="btnCloseRvtPreview" title="隱藏縮圖">✕</button>
+              </div>
+              <img id="rvtPreviewImg" alt="Revit 檔案內嵌預覽縮圖" />
             </div>
             <div class="hud-overlay hud-top-right">
               <div class="quick-cam-bar">
@@ -566,6 +573,9 @@
       </form>
     </div>
   </div>
+
+  <!-- Global Toast Notification -->
+  <div class="app-toast" id="appToast" hidden></div>
 
   <!-- Global Drag & Drop Overlay -->
   <div class="global-drop-overlay" id="globalDropOverlay" hidden>
