@@ -14,7 +14,7 @@ window.startHub = function(api) {
   function flash(msg){$('flash').textContent=msg;$('flash').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('flash').hidden=true,3500)}
   function login(){
     hub.hidden=true;entry.hidden=false;page='';
-    entry.innerHTML='<section class="hcover">'+drawing+logo+'<div><div class="hlabel">01 — 03 &nbsp; / &nbsp; BIM PROJECT</div><h2>'+esc(project().projectName.replace(/\.rvt$/i,''))+'</h2>模型檢視　／　空間漫遊　／　設計審查</div></section><section class="hlogin"><div class="hlabel">PROJECT ACCESS</div><h1>選擇使用身分</h1><p class="hsmall">展示模式 · 免登入，資料僅保存在此瀏覽器。</p><div class="roles">'+roles.map((r,i)=>'<button data-role="'+i+'" aria-pressed="'+(i===role)+'"><span class="hlabel">0'+(i+1)+'</span><div class="hfill"><strong>'+r+'</strong><div class="hsmall">'+rolesInfo[i]+'</div></div><span>'+(i===role?'●':'○')+'</span></button>').join('')+'</div><button class="primary" id="enterHub">以'+roles[role]+'身分進入　→</button></section>';
+    entry.innerHTML='<section class="hcover">'+drawing+logo+'<div><div class="hlabel">REVITSYNC &nbsp; / &nbsp; BIM PROJECT</div><h2>'+esc(project().projectName.replace(/\.rvt$/i,''))+'</h2>模型檢視　／　空間漫遊　／　設計審查</div></section><section class="hlogin"><div class="hlabel">PROJECT ACCESS</div><h1>選擇使用身分</h1><p class="hsmall">展示模式 · 免登入，資料僅保存在此瀏覽器。</p><div class="roles">'+roles.map((r,i)=>'<button data-role="'+i+'" aria-pressed="'+(i===role)+'"><span class="hlabel">0'+(i+1)+'</span><div class="hfill"><strong>'+r+'</strong><div class="hsmall">'+rolesInfo[i]+'</div></div><span>'+(i===role?'●':'○')+'</span></button>').join('')+'</div><button class="primary" id="enterHub">以'+roles[role]+'身分進入　→</button></section>';
     entry.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=+b.dataset.role;login();entry.querySelector('[data-role="'+role+'"]').focus()});
     $('enterHub').onclick=()=>{
       entry.hidden=true;hub.hidden=false;hub.classList.toggle('reader',role===0||role===2);
@@ -36,6 +36,7 @@ window.startHub = function(api) {
     $('release').textContent=project().revitVersion||'版本未提供';
     $('alerts').textContent='待處理 '+project().issues.filter(x=>x.status!=='已結案').length;
     $('rail').querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('current',b.dataset.go===page));
+    $('tour').hidden=true;
     shell.hidden=$('viewerBar').hidden=!viewer;desk.hidden=viewer;
     if(viewer)h.viewer(next);
     else{desk.innerHTML='<div class="hwrap" id="sheet"></div>';desk.scrollTop=0;h.dashboard(next)}

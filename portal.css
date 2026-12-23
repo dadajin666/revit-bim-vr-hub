@@ -2,9 +2,9 @@
 :root{--navy:#192536;--line:#dce3ec;--ink:#1c2e46;--blue:#235dd5}
 body{color:var(--ink);background:#f5f7fa}
 #hub,#entry,#space,#desk,#tour,#viewerBar{font-size:14px;line-height:1.55}
-:is(#hub,#entry,#space,#desk,#tour,#viewerBar) :is(button,select,input,textarea){font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:white;border-radius:7px;padding:9px 14px}
-:is(#hub,#entry,#space,#desk,#tour,#viewerBar) button:hover{background:#edf4ff;color:#1648b2}
-:is(#hub,#entry,#space,#desk,#tour,#viewerBar) button.primary{background:var(--blue);color:white;border-color:transparent}
+:is(#hhead,#entry,#space,#desk,#tour,#viewerBar) :is(button,select,input,textarea){font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:white;border-radius:7px;padding:9px 14px}
+:is(#hhead,#entry,#space,#desk,#tour,#viewerBar) button:hover{background:#edf4ff;color:#1648b2}
+:is(#hhead,#entry,#space,#desk,#tour,#viewerBar) button.primary{background:var(--blue);color:white;border-color:transparent}
 button.primary:hover{filter:brightness(1.12)}
 button:disabled{opacity:.5;cursor:default!important}
 :focus-visible{outline:3px solid #76adff;outline-offset:2px}
@@ -29,7 +29,7 @@ button:disabled{opacity:.5;cursor:default!important}
 #hub{display:flex;height:100dvh}
 #rail{background:var(--navy);color:#eff5ff;padding:20px 12px;width:210px;display:flex;flex-direction:column;gap:6px;overflow:auto;flex:none}
 #rail .hlogo{margin:0 6px 28px}
-#rail button{display:flex;gap:13px;align-items:center;text-align:left;border:0;background:none;padding:12px;color:#d2dceb;white-space:nowrap}
+#rail button{font:inherit;cursor:pointer;border-radius:6px;display:flex;gap:13px;align-items:center;text-align:left;border:0;background:none;padding:12px;color:#d2dceb;white-space:nowrap}
 #rail button:hover,#rail button.current{background:#30435f;color:white}
 #rail button.current{box-shadow:inset 3px 0 #79acff}
 #rail svg{width:19px;height:19px;flex:none}
@@ -76,3 +76,10 @@ button:disabled{opacity:.5;cursor:default!important}
 .modal-card{max-height:95dvh;overflow:auto}
 @media(max-width:1150px){#rail{width:68px}#rail span{display:none}#hub:not(.slim) #rail{position:absolute;z-index:35;inset:0 auto 0 0;width:210px}#hub:not(.slim) #rail span{display:block}.metrics{gap:8px}.metric{padding:13px}}
 @media(max-width:900px){#entry{display:block}.hcover{height:240px;min-height:0}.hlogin{padding:22px 0}.hgrid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}#hub.slim #rail{display:none}#hhead,#viewerBar,#tour{padding:6px;gap:5px}#hhead small{display:none}#space{width:100%;max-height:210px;padding:12px}.simple .viewport-grid{flex:none;height:55dvh;min-height:340px}.simple .layout-dual{grid-template-columns:1fr;grid-template-rows:1fr 1fr;height:85dvh}.topbar .view-switcher,.pane-header,.topbar-right{max-width:100%;overflow:auto}.hbody .workspace>*{flex-shrink:0}.hbody .sidebar{flex:none}.hwrap h1{font-size:22px}.hpanel{padding:14px}.hbody .viewport-grid.layout-tri{min-height:920px}}
+
+#rail button:disabled{cursor:default}
+#rail button:disabled:hover{background:none}
+#hhead .hfill{min-width:70px}
+#space{overflow-wrap:anywhere}
+#desk .hpreview canvas{width:100%;height:100%}
+@media(max-width:1150px){#hub:not(.slim) #rail{box-shadow:10px 0 35px #13243b33}}

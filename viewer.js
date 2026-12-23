@@ -23,6 +23,7 @@ function setupViewer(h){
     $('pin').onclick=h.openIssueModal;
   }
   function focus(r,k){
+    if(!tour.hidden&&h.room!==r){tour.hidden=true;h.stop=-1}
     h.room=r;selectElement(null);setLevel(r.level);
     Object.assign(s.vr,{x:r.x,z:r.z,pitch:0,yaw:0});
     Object.assign(s.cam2d,{x:r.x,z:r.z});
@@ -48,7 +49,13 @@ function setupViewer(h){
   h.viewer=next=>{
     const touring=next==='tour'&&route().length>0;
     if(next==='tour'&&!touring)h.flash('這份模型尚未提供導覽視角');
-    if(touring)h.simple=true;
+    if(touring){
+      h.simple=true;
+      $('btnResetLayers').click();
+      document.querySelector('[data-mode="shaded"]').click();
+      $('sectionCutSlider').value=$('sectionCutSlider').max;
+      $('sectionCutSlider').dispatchEvent(new Event('input'));
+    }
     $('hub').classList.toggle('simple',h.simple);
     space.hidden=!h.simple;tour.hidden=!touring;
     bar.innerHTML='<button data-go="home">← 總覽</button><strong>'+(h.simple?'業主模式':'專業模式')+'</strong><div class="hfill"></div>'+

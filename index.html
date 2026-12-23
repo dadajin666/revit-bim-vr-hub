@@ -5,9 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RevitSync Hub — BIM 3D・平面圖・VR 整合檢視平台</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="portal.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <main id="entry"></main>
+  <div id="hub" hidden>
+    <nav id="rail" aria-label="專案導覽"></nav>
+    <div class="hbody">
+      <header class="hrow" id="hhead">
+        <button id="menu" aria-label="切換導覽列">☰</button>
+        <strong id="projectLabel" class="hfill"></strong>
+        <small id="release"></small>
+        <button id="alerts" data-go="reviews"></button>
+        <button id="identity" title="切換展示身分"></button>
+      </header>
+      <main id="desk"></main>
+      <div id="viewerBar" class="hrow" hidden></div>
+  <div class="app-shell" hidden>
     <!-- Top Application Bar -->
     <header class="topbar">
       <div class="topbar-left">
@@ -254,7 +268,7 @@
                 <option value="1.15">1.15m 輪椅</option>
                 <option value="2.80">2.80m 巡檢</option>
               </select>
-              <button class="pane-btn" id="btnAddVrPin" title="在目前 VR 視線前方新增設計審查標註">
+              <button class="pane-btn" id="btnAddVrPin" title="在目前 VR 位置新增設計審查標註">
                 📌 標註
               </button>
             </div>
@@ -280,6 +294,7 @@
       </main>
 
       <!-- Right Panel: Properties Inspector, VR Issues & Revit Bridge -->
+      <aside id="space" hidden></aside>
       <aside class="sidebar sidebar-right" id="rightSidebar">
         <div class="sidebar-tabs">
           <button class="tab-btn active" data-tab="properties">構件屬性</button>
@@ -367,6 +382,10 @@
     </div>
   </div>
 
+    <div id="tour" class="hrow" hidden></div>
+    </div>
+  </div>
+  <div role="status" id="flash" hidden></div>
   <!-- Modal: Add Issue Note -->
   <div class="modal-backdrop" id="issueModal" hidden>
     <div class="modal-card">
@@ -375,6 +394,10 @@
         <button class="icon-btn" id="closeIssueModal">✕</button>
       </div>
       <form id="issueForm">
+        <div class="form-group">
+          <label for="issueKind" id="contextLabel">意見類型</label>
+          <select id="issueKind"><option>空間</option><option>材質</option><option>設備</option><option>施工</option><option>其他</option></select>
+        </div>
         <div class="form-group">
           <label for="issueTitle">標註標題</label>
           <input type="text" id="issueTitle" required placeholder="例如：空調風管與結構樑淨高確認" />
@@ -399,7 +422,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-outline" id="cancelIssueModal">取消</button>
-          <button type="submit" class="btn-primary">儲存並同步標註</button>
+          <button type="submit" class="btn-primary">儲存至本機</button>
         </div>
       </form>
     </div>
@@ -408,6 +431,10 @@
   <script src="data.js"></script>
   <script src="engine3d.js"></script>
   <script src="engine2d.js"></script>
+  <script src="navigation.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="viewer.js"></script>
+  <script src="review.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

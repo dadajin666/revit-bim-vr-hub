@@ -3,7 +3,14 @@
 (function () {
   const project = structuredClone(window.DEFAULT_BIM_PROJECT);
 
+  let portal;
+  function safe(value) {
+    const node = document.createElement("span");
+    node.textContent = value ?? "";
+    return node.innerHTML.replaceAll('"', '&quot;');
+  }
   const state = {
+    sample: project,
     project,
     layout: "tri", // tri | dual | 3d | 2d | vr
     activeLevel: "ALL", // ALL | 1F | 2F | 3F
@@ -75,7 +82,7 @@
   }
 
   function tick() {
-    if (dirty) {
+    if (dirty && !document.querySelector(".app-shell").hidden && !document.getElementById("hub").hidden) {
       dirty = false;
       const layout = state.layout;
       if (layout === "tri" || layout === "dual" || layout === "3d") {
@@ -119,6 +126,8 @@
   });
 
   function setLevel(lvlCode) {
+    if (portal && portal.room?.level !== lvlCode) portal.room = null;
+    if (lvlCode !== state.activeLevel) selectElement(null);
     state.activeLevel = lvlCode;
     document.querySelectorAll(".level-item").forEach(b => {
       b.classList.toggle("active", b.dataset.level === lvlCode);
@@ -166,10 +175,10 @@
       btn.className = "waypoint-btn";
       btn.innerHTML = `
         <div class="waypoint-top">
-          <span>${wp.name}</span>
-          <span class="waypoint-lvl">${wp.level}</span>
+          <span>${safe(wp.name)}</span>
+          <span class="waypoint-lvl">${safe(wp.level)}</span>
         </div>
-        <div class="waypoint-sub">${wp.desc}</div>
+        <div class="waypoint-sub">${safe(wp.desc)}</div>
       `;
       btn.addEventListener("click", () => {
         setLevel(wp.level);
@@ -177,7 +186,7 @@
         Object.assign(state.vr, wp.vr);
         Object.assign(state.cam3d, wp.cam3d);
         requestRender();
-        logSync(`套用聯動視角: ${wp.name}`);
+        logSync(`套用聯動視角: ${safe(wp.name)}`);
       });
       list.appendChild(btn);
     });
@@ -187,6 +196,7 @@
   // ================= SELECTION & PROPERTIES INSPECTOR =================
   function selectElement(el) {
     state.selectedId = el ? el.id : null;
+    portal?.refreshInfo();
     const emptyBox = document.getElementById("noSelectionBox");
     const detailsBox = document.getElementById("selectionDetails");
 
@@ -218,7 +228,7 @@
 
     const table = document.getElementById("propTable");
     table.innerHTML = rows.map(([k, v]) =>
-      `<div class="prop-row"><div class="prop-key">${k}</div><div class="prop-val">${v}</div></div>`
+      `<div class="prop-row"><div class="prop-key">${k}</div><div class="prop-val">${safe(v)}</div></div>`
     ).join("");
 
     // Switch to Properties tab
@@ -513,6 +523,7 @@
   });
 
   window.addEventListener("keydown", e => {
+    if (!["model","tour"].includes(portal?.page) || !issueModal.hidden) return;
     if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
     const k = e.key.toLowerCase();
     if (k === "w" || k === "arrowup") moveVr("forward");
@@ -544,11 +555,11 @@
       card.className = "issue-card";
       card.innerHTML = `
         <div class="issue-head">
-          <span class="severity-tag sev-${iss.severity}">${sevText[iss.severity] || "備註"}</span>
-          <span class="issue-meta">${iss.id} ・ ${iss.level} ・ ${iss.author}</span>
+          <span class="severity-tag sev-${safe(iss.severity)}">${sevText[iss.severity] || "備註"}</span>
+          <span class="issue-meta">${safe(iss.id)} ・ ${safe(iss.level)} ・ ${safe(iss.author)}</span>
         </div>
-        <div class="issue-title">${iss.title}</div>
-        <div class="issue-desc">${iss.desc}</div>
+        <div class="issue-title">${safe(iss.title)}</div>
+        <div class="issue-desc">${safe(iss.desc)}</div>
       `;
       card.addEventListener("click", () => {
         setLevel(iss.level);
@@ -556,13 +567,18 @@
         state.vr.x = iss.x;
         state.vr.z = iss.z;
         state.vr.yaw = iss.yaw || 0;
+        state.vr.pitch = iss.pitch || 0;
+        if (iss.camera) Object.assign(state.vr,iss.camera);
+        if(portal)portal.room=state.project.rooms.find(r=>r.number===iss.roomNumber&&r.level===iss.level)||null;
+        selectElement(state.project.elements.find(el=>el.id===iss.elementId)||null);
+        activateRightTab('issues');
         state.cam2d.x = iss.x;
         state.cam2d.z = iss.z;
         const lv = state.project.levels.find(l => l.code === iss.level);
         state.cam3d.target = [iss.x, (lv ? lv.elevation : 0) + 1.8, iss.z];
         state.cam3d.dist = 14;
         requestRender();
-        logSync(`跳轉至審查標註 ${iss.id}`);
+        logSync(`跳轉至審查標註 ${safe(iss.id)}`);
       });
       list.appendChild(card);
     });
@@ -571,6 +587,8 @@
 
   const issueModal = document.getElementById("issueModal");
   const openIssueModal = () => {
+    document.getElementById("issueAuthor").value = portal.role;
+    document.getElementById("contextLabel").textContent = ["意見類型",state.vr.level,portal.room?.name,state.selectedId].filter(Boolean).join(" · ");
     issueModal.hidden = false;
     document.getElementById("issueTitle").focus();
   };
@@ -583,20 +601,34 @@
 
   document.getElementById("issueForm").addEventListener("submit", e => {
     e.preventDefault();
-    const num = String(state.project.issues.length + 1).padStart(2, "0");
+    let n=state.project.issues.length+1;
+    while(state.project.issues.some(x=>x.id==="ISS-"+String(n).padStart(2,"0")))n++;
+    const num=String(n).padStart(2,"0");
+    const selected=state.project.elements.find(el=>el.id===state.selectedId);
+    const anchor=selected?.box;
+    const camera={...state.vr};
+    if(anchor && state.layout!=="vr"){
+      camera.x=anchor[0]+anchor[3]/2;
+      camera.z=anchor[2]+anchor[5]/2+1.8;
+      camera.yaw=0;
+      if(state.project.levels.some(l=>l.code===selected.level))camera.level=selected.level;
+    }
     const newIssue = {
       id: `ISS-${num}`,
       title: document.getElementById("issueTitle").value.trim(),
       severity: document.getElementById("issueSeverity").value,
       author: document.getElementById("issueAuthor").value.trim() || "設計團隊",
-      level: state.vr.level,
-      x: Number((state.vr.x + Math.sin(state.vr.yaw) * 1.4).toFixed(2)),
-      z: Number((state.vr.z - Math.cos(state.vr.yaw) * 1.4).toFixed(2)),
-      yaw: state.vr.yaw,
+      level: camera.level,
+      x: anchor ? anchor[0]+anchor[3]/2 : camera.x,
+      z: anchor ? anchor[2]+anchor[5]/2 : camera.z,
+      yaw: camera.yaw, camera,
+      kind: document.getElementById("issueKind").value,
+      roomName: portal.room?.name, roomNumber: portal.room?.number,
+      elementId: state.selectedId, status:"待處理",
       desc: document.getElementById("issueDesc").value.trim() || "由 VR 沉浸視圖標註"
     };
     state.project.issues.unshift(newIssue);
-    renderIssues();
+    portal.save(newIssue);
     activateRightTab("issues");
     e.target.reset();
     closeIssueModal();
@@ -678,7 +710,17 @@
       alert("JSON 格式不符：需包含 elements 陣列。可先至「Revit 串接」分頁下載格式範例。");
       return;
     }
+    data.projectName ||= "匯入專案.rvt";
+    data.levels ||= project.levels;
+    for(const field of ["rooms","waypoints","issues"])data[field] ||= [];
     state.project = data;
+    portal.room=null;
+    setLevel("ALL");
+    selectElement(null);
+    portal.restore();
+    document.getElementById("projectLabel").textContent=data.projectName;
+    document.getElementById("release").textContent=data.revitVersion||"版本未提供";
+    document.getElementById("alerts").textContent="待處理 "+data.issues.filter(x=>x.status!=="已結案").length;
     document.getElementById("projectNameLabel").textContent = data.projectName || "匯入專案.rvt";
     state.selectedId = null;
     renderWaypoints();
@@ -731,5 +773,6 @@
     logSync("已匯出 BIM × VR 審查報告 JSON");
   });
 
+  portal = window.startHub({state, setLevel, selectElement, requestRender, activateRightTab, renderIssues, openIssueModal});
   logSync("RevitSync Hub 初始化完成 (3D / 2D / VR 三視圖已同步)");
 })();
