@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RevitSync Hub — BIM 3D・平面圖・VR 整合檢視平台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Application Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+              <path d="M3 7l9 5 9-5" />
+              <path d="M12 12v10" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">RevitSync Hub</span>
+            <span class="brand-sub">BIM 3D・2D 平面圖・VR 整合平台</span>
+          </div>
+        </div>
+
+        <div class="project-pill" title="目前載入模型專案">
+          <span class="pill-dot"></span>
+          <span id="projectNameLabel">智慧辦公大樓_期末專案.rvt</span>
+          <span class="pill-tag">Revit 2025</span>
+        </div>
+      </div>
+
+      <!-- Center View Mode Switcher -->
+      <nav class="view-switcher" aria-label="檢視模式切換">
+        <button class="view-btn active" data-layout="tri" title="同時顯示 3D 模型、2D 平面圖與 VR 視角並即時聯動">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="2" y="3" width="7" height="14" rx="1" />
+            <rect x="11" y="3" width="7" height="6" rx="1" />
+            <rect x="11" y="11" width="7" height="6" rx="1" />
+          </svg>
+          <span>三視圖整合</span>
+        </button>
+        <button class="view-btn" data-layout="dual" title="3D 模型與 2D 平面圖雙欄對照">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="2" y="3" width="7" height="14" rx="1" />
+            <rect x="11" y="3" width="7" height="14" rx="1" />
+          </svg>
+          <span>2D + 3D</span>
+        </button>
+        <button class="view-btn" data-layout="3d" title="全螢幕 3D BIM 模型">
+          <span>3D 模型</span>
+        </button>
+        <button class="view-btn" data-layout="2d" title="全螢幕 2D 建築平面圖">
+          <span>2D 平面圖</span>
+        </button>
+        <button class="view-btn" data-layout="vr" title="全螢幕 VR 第一人稱漫遊 / 雙眼立體模式">
+          <span>VR 沉浸視圖</span>
+        </button>
+      </nav>
+
+      <!-- Right Actions & Revit Plugin Status -->
+      <div class="topbar-right">
+        <button class="sync-badge" id="btnRevitBridge" title="檢視或設定 Revit 外掛連線與資料匯入">
+          <span class="status-dot simulated" id="bridgeStatusDot"></span>
+          <span id="bridgeStatusText">模擬模式 (本地展示)</span>
+        </button>
+        <button class="btn-outline" id="btnImportJson" title="匯入由 Revit 外掛輸出的 JSON 模型資料">
+          匯入模型 JSON
+        </button>
+        <input type="file" id="jsonFileInput" accept=".json" hidden />
+        <button class="btn-primary" id="btnExportReport" title="匯出目前專案與 VR 審查標註報告">
+          匯出審查報告
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace Body -->
+    <div class="workspace">
+      <!-- Left Panel: Project Browser & Layers -->
+      <aside class="sidebar sidebar-left" id="leftSidebar">
+        <div class="sidebar-header">
+          <h2>專案瀏覽器</h2>
+          <button class="icon-btn" id="toggleLeftSidebar" title="收合/展開左側面板">⟨</button>
+        </div>
+
+        <div class="sidebar-scroll">
+          <!-- Floor Level Selector -->
+          <section class="panel-section">
+            <div class="section-title">
+              <span>樓層管理 (Levels)</span>
+              <span class="badge-count">3 層</span>
+            </div>
+            <div class="level-list" id="levelList">
+              <button class="level-item active" data-level="ALL">
+                <span class="level-code">ALL</span>
+                <span class="level-name">全棟模型視圖</span>
+                <span class="level-elev">0.0m ~ 11.4m</span>
+              </button>
+              <button class="level-item" data-level="1F">
+                <span class="level-code">1F</span>
+                <span class="level-name">迎賓大廳與展示區</span>
+                <span class="level-elev">+0.00 m</span>
+              </button>
+              <button class="level-item" data-level="2F">
+                <span class="level-code">2F</span>
+                <span class="level-name">開放式設計辦公區</span>
+                <span class="level-elev">+3.80 m</span>
+              </button>
+              <button class="level-item" data-level="3F">
+                <span class="level-code">3F</span>
+                <span class="level-name">主管會議與景觀露台</span>
+                <span class="level-elev">+7.60 m</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Revit Element Categories -->
+          <section class="panel-section">
+            <div class="section-title">
+              <span>Revit 構件圖層</span>
+              <button class="text-link" id="btnResetLayers">全選</button>
+            </div>
+            <div class="layer-list" id="layerList">
+              <label class="layer-item">
+                <input type="checkbox" data-category="Wall" checked />
+                <span class="layer-swatch" style="background:#94a3b8"></span>
+                <span class="layer-label">結構牆與隔間 (Walls)</span>
+              </label>
+              <label class="layer-item">
+                <input type="checkbox" data-category="Column" checked />
+                <span class="layer-swatch" style="background:#475569"></span>
+                <span class="layer-label">結構柱與樑 (Columns)</span>
+              </label>
+              <label class="layer-item">
+                <input type="checkbox" data-category="Curtain" checked />
+                <span class="layer-swatch" style="background:#38bdf8"></span>
+                <span class="layer-label">帷幕牆與門窗 (Curtain)</span>
+              </label>
+              <label class="layer-item">
+                <input type="checkbox" data-category="Floor" checked />
+                <span class="layer-swatch" style="background:#cbd5e1"></span>
+                <span class="layer-label">樓板與屋頂 (Floors)</span>
+              </label>
+              <label class="layer-item">
+                <input type="checkbox" data-category="MEP" checked />
+                <span class="layer-swatch" style="background:#f59e0b"></span>
+                <span class="layer-label">機電空調管線 (MEP)</span>
+              </label>
+              <label class="layer-item">
+                <input type="checkbox" data-category="Furniture" checked />
+                <span class="layer-swatch" style="background:#10b981"></span>
+                <span class="layer-label">室內家具與設備 (Furniture)</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Synchronized Camera & VR Waypoints -->
+          <section class="panel-section">
+            <div class="section-title">
+              <span>聯動視角 / VR 傳送點</span>
+            </div>
+            <div class="waypoint-list" id="waypointList">
+              <!-- Populated by app.js -->
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Center Multi-Viewport Grid -->
+      <main class="viewport-grid layout-tri" id="viewportGrid">
+        <!-- Pane 1: 3D BIM Model Viewport -->
+        <section class="viewport-pane pane-3d" id="pane3d">
+          <div class="pane-header">
+            <div class="pane-title">
+              <span class="pane-tag tag-3d">3D BIM</span>
+              <span>建築模型</span>
+            </div>
+            <div class="pane-controls">
+              <div class="segmented" id="renderModeGroup">
+                <button class="seg-btn active" data-mode="shaded" title="實體著色">實體</button>
+                <button class="seg-btn" data-mode="xray" title="X光透視 (檢視內部結構與管線)">透視</button>
+                <button class="seg-btn" data-mode="wireframe" title="線框模式">線框</button>
+              </div>
+              <div class="section-cut-control" title="垂直剖面裁切高度">
+                <span>剖面</span>
+                <input type="range" id="sectionCutSlider" min="1" max="12" step="0.2" value="12" />
+                <span id="sectionCutVal">全高</span>
+              </div>
+              <button class="pane-btn" id="btnReset3dCam" title="重設 3D 等角視角">重設</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas3d"></canvas>
+            <div class="hud-overlay hud-bottom-left">
+              <span id="hud3dInfo">視角: 等角 | 構件數: --</span>
+            </div>
+            <div class="hud-overlay hud-top-right">
+              <div class="quick-cam-bar">
+                <button class="hud-btn" data-preset="iso">等角</button>
+                <button class="hud-btn" data-preset="top">俯視</button>
+                <button class="hud-btn" data-preset="front">正立面</button>
+                <button class="hud-btn" data-preset="right">側立面</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pane 2: 2D Floor Plan Viewport -->
+        <section class="viewport-pane pane-2d" id="pane2d">
+          <div class="pane-header">
+            <div class="pane-title">
+              <span class="pane-tag tag-2d">2D 平面圖</span>
+              <span id="planLevelTitle">1F 迎賓大廳與展示區</span>
+            </div>
+            <div class="pane-controls">
+              <button class="pane-btn active" id="btn2dTeleport" title="點擊平面圖任意位置將 VR 視角傳送至該處">
+                ⌖ 傳送VR
+              </button>
+              <button class="pane-btn" id="btn2dMeasure" title="在平面圖上量測兩點距離 (公尺)">
+                📏 量測
+              </button>
+              <button class="pane-btn" id="btn2dGrid" title="顯示/隱藏結構軸線與尺寸標註">軸線</button>
+              <button class="pane-btn" id="btnReset2dCam" title="平面圖縮放並置中">置中</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas2d"></canvas>
+            <div class="hud-overlay hud-bottom-left">
+              <span id="hud2dInfo">比例尺: 1:100 | 點擊平面圖可同步移動 VR 攝影機</span>
+            </div>
+            <div class="hud-overlay hud-bottom-right" id="measureBadge" hidden>
+              量測距離: <strong id="measureValue">0.00 m</strong>
+              <button class="hud-close" id="btnClearMeasure" title="清除量測">✕</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pane 3: VR Immersive Viewport -->
+        <section class="viewport-pane pane-vr" id="paneVr">
+          <div class="pane-header">
+            <div class="pane-title">
+              <span class="pane-tag tag-vr">VR 介面</span>
+              <span>沉浸漫遊</span>
+            </div>
+            <div class="pane-controls">
+              <div class="segmented" id="vrModeGroup">
+                <button class="seg-btn active" data-vrmode="mono" title="單眼桌面漫遊預覽">單眼</button>
+                <button class="seg-btn" data-vrmode="stereo" title="模擬 VR 頭顯雙眼立體分屏 (SBS)">雙眼 VR</button>
+              </div>
+              <select id="vrEyeHeight" class="pane-select" title="VR 視點高度設定">
+                <option value="1.65">1.65m 視角</option>
+                <option value="1.15">1.15m 輪椅</option>
+                <option value="2.80">2.80m 巡檢</option>
+              </select>
+              <button class="pane-btn" id="btnAddVrPin" title="在目前 VR 視線前方新增設計審查標註">
+                📌 標註
+              </button>
+            </div>
+          </div>
+          <div class="canvas-wrap vr-wrap">
+            <canvas id="canvasVr"></canvas>
+            <div class="hud-overlay hud-bottom-left">
+              <span id="hudVrInfo">位置: X 0.0, Y 0.0 | 樓層: 1F | 方位: 0°</span>
+            </div>
+            <!-- On-screen VR Navigation Pad for mouse/touch presentation -->
+            <div class="vr-dpad" aria-label="VR 移動控制">
+              <button class="dpad-btn" data-move="forward" title="前進 (W)">▲</button>
+              <div class="dpad-mid">
+                <button class="dpad-btn" data-move="left" title="左移 (A)">◀</button>
+                <button class="dpad-btn" data-move="turnLeft" title="左轉 (Q)">↺</button>
+                <button class="dpad-btn" data-move="turnRight" title="右轉 (E)">↻</button>
+                <button class="dpad-btn" data-move="right" title="右移 (D)">▶</button>
+              </div>
+              <button class="dpad-btn" data-move="backward" title="後退 (S)">▼</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Panel: Properties Inspector, VR Issues & Revit Bridge -->
+      <aside class="sidebar sidebar-right" id="rightSidebar">
+        <div class="sidebar-tabs">
+          <button class="tab-btn active" data-tab="properties">構件屬性</button>
+          <button class="tab-btn" data-tab="issues">審查標註 <span class="tab-badge" id="issueCountBadge">3</span></button>
+          <button class="tab-btn" data-tab="bridge">Revit 串接</button>
+        </div>
+
+        <div class="sidebar-scroll">
+          <!-- Tab 1: Element Properties Inspector -->
+          <div class="tab-panel active" id="tab-properties">
+            <div id="noSelectionBox" class="empty-state">
+              <div class="empty-icon">⌖</div>
+              <p>在 <strong>3D 模型</strong> 或 <strong>2D 平面圖</strong> 點擊任意建築構件，即可同步檢視其 Revit 參數與空間資訊。</p>
+            </div>
+            <div id="selectionDetails" hidden>
+              <div class="prop-hero">
+                <span class="prop-category" id="propCategory">OST_Walls</span>
+                <h3 id="propName">基本牆: RC 200mm</h3>
+                <div class="prop-id-row">
+                  <span>Revit Element ID: <code id="propId">#402101</code></span>
+                  <span class="prop-level-chip" id="propLevel">1F</span>
+                </div>
+              </div>
+
+              <div class="prop-actions">
+                <button class="btn-small-primary" id="btnFocusSelected">三視圖定位對焦</button>
+                <button class="btn-small-outline" id="btnClearSelection">取消選取</button>
+              </div>
+
+              <div class="prop-table" id="propTable">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: VR & BIM Design Review Issues -->
+          <div class="tab-panel" id="tab-issues">
+            <div class="panel-section-inline">
+              <p class="helper-text">在 VR 漫遊或平面圖檢視時發現的衝突與建議，點擊項目可立即同步跳轉三個視圖。</p>
+              <button class="btn-outline full-width" id="btnNewIssueModal">＋ 建立新審查標註</button>
+            </div>
+            <div class="issue-list" id="issueList">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Tab 3: Revit Plugin API & WebSocket Bridge -->
+          <div class="tab-panel" id="tab-bridge">
+            <div class="bridge-card">
+              <div class="bridge-card-head">
+                <h4>Revit C# 外掛即時橋接</h4>
+                <span class="bridge-pill" id="wsStateBadge">離線 / 模擬中</span>
+              </div>
+              <p class="helper-text">
+                適用於團隊開發中的 Revit Add-in（透過 <code>WebView2</code> 或本機 <code>WebSocket</code> 傳送模型幾何、平面房間與 VR 視角座標）。
+              </p>
+              <label class="field-label" for="wsEndpointInput">WebSocket 端點位址</label>
+              <div class="input-row">
+                <input type="text" id="wsEndpointInput" value="ws://localhost:8080/revit-sync" />
+                <button class="btn-small-primary" id="btnConnectWs">連線</button>
+              </div>
+              <div class="bridge-actions-row">
+                <button class="btn-small-outline" id="btnSimulateRevitPush">模擬 Revit 推送更新</button>
+                <button class="btn-small-outline" id="btnDownloadSchema">下載 JSON 格式範例</button>
+              </div>
+            </div>
+
+            <div class="bridge-card">
+              <h4>開發整合指南 (API 協定)</h4>
+              <p class="helper-text">您的 Revit 外掛可依下列三種方式與此網頁介面對接：</p>
+              <ul class="guide-list">
+                <li><strong>1. WebView2 內嵌：</strong>在 Revit <code>DockablePane</code> 載入本網頁，透過 <code>PostWebMessageAsJson</code> 雙向同步。</li>
+                <li><strong>2. WebSocket 廣播：</strong>Revit 端推送模型 JSON，網頁與 VR 頭顯同步更新。</li>
+                <li><strong>3. 離線 JSON 匯入：</strong>由 Revit 匯出空間與構件 JSON，直接點擊上方「匯入模型 JSON」。</li>
+              </ul>
+            </div>
+
+            <div class="bridge-card">
+              <h4>即時訊息紀錄 (Sync Log)</h4>
+              <div class="sync-log" id="syncLog"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal: Add Issue Note -->
+  <div class="modal-backdrop" id="issueModal" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>新增 VR / BIM 設計審查標註</h3>
+        <button class="icon-btn" id="closeIssueModal">✕</button>
+      </div>
+      <form id="issueForm">
+        <div class="form-group">
+          <label for="issueTitle">標註標題</label>
+          <input type="text" id="issueTitle" required placeholder="例如：空調風管與結構樑淨高確認" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="issueSeverity">優先層級</label>
+            <select id="issueSeverity">
+              <option value="high">高優先 (碰撞/法規)</option>
+              <option value="medium" selected>中優先 (動線/設計)</option>
+              <option value="low">一般備註</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="issueAuthor">標註人員</label>
+            <input type="text" id="issueAuthor" value="建築設計組" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="issueDesc">詳細說明</label>
+          <textarea id="issueDesc" rows="3" placeholder="記錄在 VR 或平面圖中觀察到的問題..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-outline" id="cancelIssueModal">取消</button>
+          <button type="submit" class="btn-primary">儲存並同步標註</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="engine3d.js"></script>
+  <script src="engine2d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
