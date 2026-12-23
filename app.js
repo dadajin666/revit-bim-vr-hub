@@ -1,12 +1,52 @@
 // RevitSync Hub — Synchronized 3D BIM, 2D Floor Plan & VR Application Controller
+// 支援 Revit (.rvt/.rfa/.rte) / IFC / JSON 識別匯入，以及業主設計變更前後差異追蹤系統
 
 (function () {
-  const project = structuredClone(window.DEFAULT_BIM_PROJECT);
+  const STORAGE_KEY = "revitsync_hub_state_v2";
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function loadSavedWorkspace() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.project && Array.isArray(parsed.project.elements)) {
+        return parsed;
+      }
+    } catch {
+      // 略過損毀的本機快取
+    }
+    return null;
+  }
+
+  const saved = loadSavedWorkspace();
+  const initialProject = saved ? saved.project : structuredClone(window.DEFAULT_BIM_PROJECT);
+  if (!initialProject.loadedFileMeta) {
+    initialProject.loadedFileMeta = {
+      fileName: initialProject.projectName || "智慧辦公大樓_期末專案.rvt",
+      fileTypeLabel: "內建範例 Revit 專案 (.rvt)",
+      revitVersion: initialProject.revitVersion || "Autodesk Revit 2025",
+      verified: true,
+      sizeLabel: "範例模型（內建）",
+      sha256: "BUILTIN-DEMO",
+      importedAt: "系統預設載入"
+    };
+  }
 
   const state = {
-    project,
+    project: initialProject,
+    changeLogs: saved && Array.isArray(saved.changeLogs) ? saved.changeLogs : [],
+    actor: saved && saved.actor ? saved.actor : { role: "業主", name: "業主代表" },
     layout: "tri", // tri | dual | 3d | 2d | vr
-    activeLevel: "ALL", // ALL | 1F | 2F | 3F
+    activeLevel: "ALL",
     visibleCategories: {
       Wall: true,
       Column: true,
@@ -33,7 +73,7 @@
     tool2d: "teleport", // teleport | measure
     measurePoints: [],
     vr: {
-      level: "1F",
+      level: initialProject.levels[0]?.code || "1F",
       x: -1.5,
       z: 5.4,
       yaw: 0.32,
@@ -44,12 +84,40 @@
     ws: null
   };
 
+  let pendingImport = null;
+
   const canvas3d = document.getElementById("canvas3d");
   const canvas2d = document.getElementById("canvas2d");
   const canvasVr = document.getElementById("canvasVr");
 
   const engine3d = new Bim3DEngine(canvas3d, canvasVr);
   const engine2d = new Bim2DEngine(canvas2d);
+
+  // ================= PERSISTENCE =================
+  function persistWorkspace() {
+    try {
+      const payload = {
+        project: state.project,
+        changeLogs: state.changeLogs,
+        actor: state.actor
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      const pill = document.getElementById("autosavePill");
+      if (pill) {
+        pill.textContent = `已存檔 ${new Date().toLocaleTimeString("zh-Hant", { hour12: false })}`;
+      }
+    } catch {
+      // localStorage 空間不足時靜默處理
+    }
+  }
+
+  function updateProjectHeader() {
+    document.getElementById("projectNameLabel").textContent = state.project.projectName || "未命名專案.rvt";
+    const verRaw = state.project.revitVersion || "Revit 2025";
+    const shortVer = verRaw.replace(/^Autodesk\s+/i, "");
+    document.getElementById("projectVersionTag").textContent = shortVer;
+  }
+  updateProjectHeader();
 
   // ================= LOGGING & BRIDGE =================
   function logSync(msg) {
@@ -106,7 +174,7 @@
   requestAnimationFrame(tick);
   window.addEventListener("resize", requestRender);
 
-  // ================= LAYOUT & LEVEL CONTROLS =================
+  // ================= LAYOUT & DYNAMIC LEVEL CONTROLS =================
   document.querySelectorAll(".view-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
@@ -130,9 +198,46 @@
     logSync(`切換檢視樓層 -> ${lvlCode}`);
   }
 
-  document.querySelectorAll(".level-item").forEach(btn => {
-    btn.addEventListener("click", () => setLevel(btn.dataset.level));
-  });
+  function renderLevels() {
+    const list = document.getElementById("levelList");
+    const levels = state.project.levels || [];
+    document.getElementById("levelCountBadge").textContent = `${levels.length} 層`;
+
+    const maxElev = levels.reduce((acc, lv) => Math.max(acc, (lv.elevation || 0) + (lv.height || 3.8)), 11.4);
+    const sectionSlider = document.getElementById("sectionCutSlider");
+    const sliderMax = Math.ceil(maxElev + 0.6);
+    sectionSlider.max = String(sliderMax);
+    sectionSlider.value = String(sliderMax);
+    state.sectionCutY = sliderMax;
+    document.getElementById("sectionCutVal").textContent = "全高";
+
+    list.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.className = `level-item${state.activeLevel === "ALL" ? " active" : ""}`;
+    allBtn.dataset.level = "ALL";
+    allBtn.innerHTML = `
+      <span class="level-code">ALL</span>
+      <span class="level-name">全棟模型視圖</span>
+      <span class="level-elev">0.0m ~ ${maxElev.toFixed(1)}m</span>
+    `;
+    allBtn.addEventListener("click", () => setLevel("ALL"));
+    list.appendChild(allBtn);
+
+    levels.forEach(lv => {
+      const btn = document.createElement("button");
+      btn.className = `level-item${state.activeLevel === lv.code ? " active" : ""}`;
+      btn.dataset.level = lv.code;
+      const sign = lv.elevation >= 0 ? "+" : "";
+      btn.innerHTML = `
+        <span class="level-code">${escapeHtml(lv.code)}</span>
+        <span class="level-name">${escapeHtml(lv.name)}</span>
+        <span class="level-elev">${sign}${Number(lv.elevation || 0).toFixed(2)} m</span>
+      `;
+      btn.addEventListener("click", () => setLevel(lv.code));
+      list.appendChild(btn);
+    });
+  }
+  renderLevels();
 
   document.getElementById("toggleLeftSidebar").addEventListener("click", () => {
     const sb = document.getElementById("leftSidebar");
@@ -161,15 +266,15 @@
   function renderWaypoints() {
     const list = document.getElementById("waypointList");
     list.innerHTML = "";
-    state.project.waypoints.forEach(wp => {
+    (state.project.waypoints || []).forEach(wp => {
       const btn = document.createElement("button");
       btn.className = "waypoint-btn";
       btn.innerHTML = `
         <div class="waypoint-top">
-          <span>${wp.name}</span>
-          <span class="waypoint-lvl">${wp.level}</span>
+          <span>${escapeHtml(wp.name)}</span>
+          <span class="waypoint-lvl">${escapeHtml(wp.level)}</span>
         </div>
-        <div class="waypoint-sub">${wp.desc}</div>
+        <div class="waypoint-sub">${escapeHtml(wp.desc || "")}</div>
       `;
       btn.addEventListener("click", () => {
         setLevel(wp.level);
@@ -184,7 +289,368 @@
   }
   renderWaypoints();
 
-  // ================= SELECTION & PROPERTIES INSPECTOR =================
+  // ================= CLIENT CHANGE TRACKER =================
+  const actorRoleSelect = document.getElementById("actorRoleSelect");
+  const actorNameInput = document.getElementById("actorNameInput");
+  actorRoleSelect.value = state.actor.role || "業主";
+  actorNameInput.value = state.actor.name || "業主代表";
+
+  actorRoleSelect.addEventListener("change", () => {
+    state.actor.role = actorRoleSelect.value;
+    persistWorkspace();
+  });
+  actorNameInput.addEventListener("input", () => {
+    state.actor.name = actorNameInput.value.trim() || state.actor.role;
+    persistWorkspace();
+  });
+
+  function recordChange({ category, action, title, targetId, level, location, diffs, note, snapshotBefore }) {
+    const seq = String(state.changeLogs.length + 1).padStart(3, "0");
+    const now = new Date();
+    const entry = {
+      id: `CHG-${seq}`,
+      timestamp: now.toISOString(),
+      timeLabel: now.toLocaleString("zh-Hant", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }),
+      category: category || "element", // element | issue | import
+      action: action || "modify", // modify | add | delete | issue | import | revert
+      actorRole: state.actor.role || "業主",
+      actorName: state.actor.name || "業主代表",
+      title,
+      targetId: targetId || "-",
+      level: level || state.activeLevel || "ALL",
+      location: location || null,
+      diffs: Array.isArray(diffs) ? diffs : [],
+      note: note || "",
+      snapshotBefore: snapshotBefore ? structuredClone(snapshotBefore) : null,
+      reverted: false
+    };
+    state.changeLogs.unshift(entry);
+    persistWorkspace();
+    renderChangeLogs();
+    broadcastSync("clientChange", entry);
+    logSync(`[變更紀錄 ${entry.id}] ${entry.actorRole}(${entry.actorName}) - ${entry.title}`);
+    return entry;
+  }
+
+  function focusOnElement(el) {
+    if (!el) return;
+    const [bx, by, bz, bw, bh, bd] = el.box;
+    const cx = bx + bw * 0.5;
+    const cy = by + bh * 0.5;
+    const cz = bz + bd * 0.5;
+
+    setLevel(el.level);
+    state.cam3d.target = [cx, cy, cz];
+    state.cam3d.dist = Math.max(10, Math.max(bw, bd) * 2.4);
+    state.cam2d.x = cx;
+    state.cam2d.z = cz;
+
+    const vx = cx - 2.6;
+    const vz = cz + 2.6;
+    state.vr.level = el.level;
+    state.vr.x = vx;
+    state.vr.z = vz;
+    state.vr.yaw = Math.atan2(cx - vx, -(cz - vz));
+    requestRender();
+  }
+
+  function revertChange(changeId) {
+    const chg = state.changeLogs.find(c => c.id === changeId);
+    if (!chg || chg.reverted || !chg.snapshotBefore) return;
+
+    const snap = structuredClone(chg.snapshotBefore);
+    if (chg.action === "modify") {
+      const idx = state.project.elements.findIndex(e => e.id === snap.id);
+      if (idx === -1) {
+        alert("找不到原始構件，可能已被刪除或更換模型。");
+        return;
+      }
+      state.project.elements[idx] = snap;
+      chg.reverted = true;
+      recordChange({
+        category: "element",
+        action: "revert",
+        title: `還原構件修改：${snap.name}`,
+        targetId: snap.id,
+        level: snap.level,
+        diffs: [{ field: "還原對象", before: chg.id, after: "已恢復修改前狀態" }],
+        note: `將 ${chg.id} 的變更恢復原狀`
+      });
+      selectElement(snap);
+      focusOnElement(snap);
+    } else if (chg.action === "delete") {
+      const exists = state.project.elements.some(e => e.id === snap.id);
+      if (!exists) {
+        state.project.elements.push(snap);
+      }
+      chg.reverted = true;
+      recordChange({
+        category: "element",
+        action: "revert",
+        title: `復原已移除構件：${snap.name}`,
+        targetId: snap.id,
+        level: snap.level,
+        diffs: [{ field: "構件狀態", before: "已移除", after: "已復原至模型" }],
+        note: `復原 ${chg.id} 所移除的構件`
+      });
+      selectElement(snap);
+      focusOnElement(snap);
+    }
+    requestRender();
+  }
+
+  function renderChangeLogs() {
+    const list = document.getElementById("changeLogList");
+    const filter = document.getElementById("changeFilterType").value;
+    const all = state.changeLogs;
+
+    document.getElementById("changeCountBadge").textContent = all.length;
+    document.getElementById("statTotalChanges").textContent = all.length;
+    document.getElementById("statElemChanges").textContent = all.filter(c => c.category === "element").length;
+    document.getElementById("statIssueChanges").textContent = all.filter(c => c.category === "issue").length;
+    document.getElementById("statImportChanges").textContent = all.filter(c => c.category === "import").length;
+
+    const filtered = filter === "all" ? all : all.filter(c => c.category === filter);
+
+    if (filtered.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state" style="padding:22px 10px;">
+          <div class="empty-icon">📝</div>
+          <p>尚無符合條件的業主變更紀錄。<br/>點選 3D / 2D 構件後按「<strong>✏️ 業主修改</strong>」、新增審查標註，或匯入 Revit 檔，系統都會自動記錄前後差異。</p>
+        </div>
+      `;
+      return;
+    }
+
+    const actionMeta = {
+      modify: { label: "構件修改", cls: "ct-modify", cardCls: "type-modify" },
+      delete: { label: "構件移除", cls: "ct-delete", cardCls: "type-delete" },
+      add: { label: "新增構件", cls: "ct-add", cardCls: "type-add" },
+      import: { label: "檔案匯入", cls: "ct-import", cardCls: "type-import" },
+      issue: { label: "業主需求", cls: "ct-issue", cardCls: "type-issue" },
+      revert: { label: "已還原", cls: "ct-revert", cardCls: "type-revert" }
+    };
+
+    list.innerHTML = "";
+    filtered.forEach(chg => {
+      const am = actionMeta[chg.action] || actionMeta.modify;
+      const card = document.createElement("div");
+      card.className = `change-card ${am.cardCls}${chg.reverted ? " is-reverted" : ""}`;
+
+      const diffsHtml = chg.diffs.length
+        ? `<div class="change-diffs">${chg.diffs.map(d => `
+            <div class="diff-line">
+              <span class="diff-field">${escapeHtml(d.field)}：</span>
+              ${d.before !== undefined && d.before !== "" ? `<span class="diff-old">${escapeHtml(d.before)}</span><span class="diff-arrow">→</span>` : ""}
+              <span class="diff-new">${escapeHtml(d.after)}</span>
+            </div>
+          `).join("")}</div>`
+        : "";
+
+      const noteHtml = chg.note
+        ? `<div class="change-note">💬 ${escapeHtml(chg.note)}</div>`
+        : "";
+
+      const canLocate = Boolean(
+        state.project.elements.some(e => e.id === chg.targetId) ||
+        (chg.location && typeof chg.location.x === "number")
+      );
+      const canRevert = Boolean(
+        !chg.reverted &&
+        chg.snapshotBefore &&
+        (chg.action === "modify" || chg.action === "delete")
+      );
+
+      card.innerHTML = `
+        <div class="change-card-head">
+          <span class="change-type-tag ${am.cls}">${am.label}${chg.reverted ? "（已還原）" : ""}</span>
+          <span class="change-time">${escapeHtml(chg.timeLabel)}</span>
+        </div>
+        <div class="change-title">${escapeHtml(chg.title)}</div>
+        <div class="change-meta">
+          ${escapeHtml(chg.id)} ・ <strong>${escapeHtml(chg.actorRole)}（${escapeHtml(chg.actorName)}）</strong> ・ ${escapeHtml(chg.level)} ・ <code>${escapeHtml(chg.targetId)}</code>
+        </div>
+        ${diffsHtml}
+        ${noteHtml}
+        <div class="change-card-actions">
+          ${canLocate ? `<button type="button" class="change-mini-btn btn-chg-locate">🎯 定位</button>` : ""}
+          ${canRevert ? `<button type="button" class="change-mini-btn btn-chg-revert">↩ 還原此變更</button>` : ""}
+        </div>
+      `;
+
+      const locBtn = card.querySelector(".btn-chg-locate");
+      if (locBtn) {
+        locBtn.addEventListener("click", () => {
+          const found = state.project.elements.find(e => e.id === chg.targetId);
+          if (found) {
+            selectElement(found);
+            focusOnElement(found);
+          } else if (chg.location) {
+            setLevel(chg.level || "1F");
+            state.vr.level = chg.level === "ALL" ? state.vr.level : chg.level;
+            state.vr.x = chg.location.x;
+            state.vr.z = chg.location.z;
+            if (typeof chg.location.yaw === "number") state.vr.yaw = chg.location.yaw;
+            state.cam2d.x = chg.location.x;
+            state.cam2d.z = chg.location.z;
+            state.cam3d.target = [chg.location.x, chg.location.y || 1.8, chg.location.z];
+            state.cam3d.dist = 14;
+            requestRender();
+          }
+        });
+      }
+
+      const revBtn = card.querySelector(".btn-chg-revert");
+      if (revBtn) {
+        revBtn.addEventListener("click", () => revertChange(chg.id));
+      }
+
+      list.appendChild(card);
+    });
+  }
+
+  document.getElementById("changeFilterType").addEventListener("change", renderChangeLogs);
+  renderChangeLogs();
+
+  // Manual Client Change Modal
+  const manualChangeModal = document.getElementById("manualChangeModal");
+  document.getElementById("btnAddManualChange").addEventListener("click", () => {
+    manualChangeModal.hidden = false;
+    document.getElementById("manualChangeTitle").focus();
+  });
+  const closeManualModal = () => { manualChangeModal.hidden = true; };
+  document.getElementById("closeManualChangeModal").addEventListener("click", closeManualModal);
+  document.getElementById("cancelManualChangeModal").addEventListener("click", closeManualModal);
+
+  document.getElementById("manualChangeForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const title = document.getElementById("manualChangeTitle").value.trim();
+    const before = document.getElementById("manualChangeBefore").value.trim();
+    const after = document.getElementById("manualChangeAfter").value.trim();
+    const note = document.getElementById("manualChangeNote").value.trim();
+    const lv = state.project.levels.find(l => l.code === state.vr.level);
+
+    recordChange({
+      category: "issue",
+      action: "issue",
+      title,
+      targetId: "空間需求",
+      level: state.vr.level,
+      location: { x: state.vr.x, y: (lv ? lv.elevation : 0) + 1.6, z: state.vr.z, yaw: state.vr.yaw },
+      diffs: [{ field: "設計方案", before: before || "原設計", after }],
+      note
+    });
+    e.target.reset();
+    closeManualModal();
+    activateRightTab("changes");
+  });
+
+  // Export CSV / JSON & Reset
+  function csvCell(val) {
+    const s = String(val ?? "").replace(/"/g, '""');
+    return `"${s}"`;
+  }
+
+  document.getElementById("btnExportChangesCsv").addEventListener("click", () => {
+    const header = ["變更編號", "時間", "身分", "操作者", "動作類型", "樓層", "目標構件", "變更主旨", "前後差異明細", "備註原因", "狀態"];
+    const rows = state.changeLogs.map(c => {
+      const diffText = c.diffs
+        .map(d => `${d.field}: ${d.before ? `${d.before} -> ` : ""}${d.after}`)
+        .join(" | ");
+      return [
+        c.id,
+        c.timeLabel,
+        c.actorRole,
+        c.actorName,
+        c.action,
+        c.level,
+        c.targetId,
+        c.title,
+        diffText,
+        c.note,
+        c.reverted ? "已還原" : "有效"
+      ].map(csvCell).join(",");
+    });
+    const csvContent = "\uFEFF" + [header.map(csvCell).join(","), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `業主變更紀錄_${(state.project.projectName || "project").replace(/\.[^.]+$/, "")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    logSync(`已匯出業主變更明細 CSV（共 ${state.changeLogs.length} 筆）`);
+  });
+
+  document.getElementById("btnExportChangesJson").addEventListener("click", () => {
+    downloadJson("client-change-history.json", {
+      exportedAt: new Date().toISOString(),
+      projectName: state.project.projectName,
+      revitVersion: state.project.revitVersion,
+      loadedFileMeta: state.project.loadedFileMeta,
+      totalChanges: state.changeLogs.length,
+      changeLogs: state.changeLogs
+    });
+    logSync(`已匯出業主變更紀錄 JSON（共 ${state.changeLogs.length} 筆）`);
+  });
+
+  document.getElementById("btnResetProjectData").addEventListener("click", () => {
+    if (!confirm("確定要清除本機所有修改與業主變更紀錄，並恢復成初始示範模型嗎？")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    state.project = structuredClone(window.DEFAULT_BIM_PROJECT);
+    state.project.loadedFileMeta = {
+      fileName: state.project.projectName,
+      fileTypeLabel: "內建範例 Revit 專案 (.rvt)",
+      revitVersion: state.project.revitVersion,
+      verified: true,
+      sizeLabel: "範例模型（內建）",
+      sha256: "BUILTIN-DEMO",
+      importedAt: "系統預設載入"
+    };
+    state.changeLogs = [];
+    state.selectedId = null;
+    state.activeLevel = "ALL";
+    updateProjectHeader();
+    renderLevels();
+    renderWaypoints();
+    renderIssues();
+    renderChangeLogs();
+    selectElement(null);
+    requestRender();
+    logSync("已重置為初始示範模型並清除變更紀錄");
+  });
+
+  // ================= SELECTION, PROPERTIES INSPECTOR & CLIENT EDIT =================
+  const clientEditForm = document.getElementById("clientEditForm");
+  const editColorInput = document.getElementById("editColor");
+  const editColorHex = document.getElementById("editColorHex");
+
+  editColorInput.addEventListener("input", () => {
+    editColorHex.textContent = editColorInput.value.toLowerCase();
+  });
+
+  function populateEditForm(el) {
+    if (!el) return;
+    const [bx, , bz, bw, bh, bd] = el.box;
+    document.getElementById("editName").value = el.name || "";
+    document.getElementById("editMaterial").value = el.material || "";
+    const hex = /^#[0-9a-fA-F]{6}$/.test(el.color || "") ? el.color : "#94a3b8";
+    editColorInput.value = hex;
+    editColorHex.textContent = hex.toLowerCase();
+    document.getElementById("editPosX").value = Number(bx).toFixed(2);
+    document.getElementById("editPosZ").value = Number(bz).toFixed(2);
+    document.getElementById("editSizeW").value = Number(bw).toFixed(2);
+    document.getElementById("editSizeH").value = Number(bh).toFixed(2);
+    document.getElementById("editSizeD").value = Number(bd).toFixed(2);
+    document.getElementById("editReason").value = "";
+  }
+
   function selectElement(el) {
     state.selectedId = el ? el.id : null;
     const emptyBox = document.getElementById("noSelectionBox");
@@ -193,6 +659,7 @@
     if (!el) {
       emptyBox.hidden = false;
       detailsBox.hidden = true;
+      clientEditForm.hidden = true;
       requestRender();
       return;
     }
@@ -209,8 +676,9 @@
     const rows = [
       ["族群類型", el.family || "-"],
       ["材質設定", el.material || "-"],
+      ["外觀色碼", el.color || "#94a3b8"],
       ["幾何尺寸", `${bw.toFixed(2)} × ${bd.toFixed(2)} × H ${bh.toFixed(2)} m`],
-      ["空間座標", `X:${bx.toFixed(1)} Y:${by.toFixed(1)} Z:${bz.toFixed(1)}`],
+      ["空間座標", `X:${bx.toFixed(2)} Y:${by.toFixed(2)} Z:${bz.toFixed(2)}`],
       ["表面積 / 面積", el.area || "-"],
       ["體積", el.volume || "-"],
       ["工程階段", el.phase || "新建工程"]
@@ -218,10 +686,10 @@
 
     const table = document.getElementById("propTable");
     table.innerHTML = rows.map(([k, v]) =>
-      `<div class="prop-row"><div class="prop-key">${k}</div><div class="prop-val">${v}</div></div>`
+      `<div class="prop-row"><div class="prop-key">${escapeHtml(k)}</div><div class="prop-val">${escapeHtml(v)}</div></div>`
     ).join("");
 
-    // Switch to Properties tab
+    populateEditForm(el);
     activateRightTab("properties");
     requestRender();
     broadcastSync("elementSelected", { id: el.id, name: el.name });
@@ -233,26 +701,126 @@
   document.getElementById("btnFocusSelected").addEventListener("click", () => {
     const el = state.project.elements.find(e => e.id === state.selectedId);
     if (!el) return;
-    const [bx, by, bz, bw, bh, bd] = el.box;
-    const cx = bx + bw * 0.5;
-    const cy = by + bh * 0.5;
-    const cz = bz + bd * 0.5;
-
-    setLevel(el.level);
-    state.cam3d.target = [cx, cy, cz];
-    state.cam3d.dist = Math.max(10, Math.max(bw, bd) * 2.4);
-    state.cam2d.x = cx;
-    state.cam2d.z = cz;
-
-    // Position VR 2.5m away looking toward element center
-    const vx = cx - 2.6;
-    const vz = cz + 2.6;
-    state.vr.level = el.level;
-    state.vr.x = vx;
-    state.vr.z = vz;
-    state.vr.yaw = Math.atan2(cx - vx, -(cz - vz));
-    requestRender();
+    focusOnElement(el);
     logSync(`三視圖對焦至 ${el.id}`);
+  });
+
+  document.getElementById("btnToggleClientEdit").addEventListener("click", () => {
+    const el = state.project.elements.find(e => e.id === state.selectedId);
+    if (!el) return;
+    clientEditForm.hidden = !clientEditForm.hidden;
+    if (!clientEditForm.hidden) {
+      populateEditForm(el);
+      document.getElementById("editMaterial").focus();
+    }
+  });
+
+  document.getElementById("btnCancelClientEdit").addEventListener("click", () => {
+    clientEditForm.hidden = true;
+  });
+
+  clientEditForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const el = state.project.elements.find(item => item.id === state.selectedId);
+    if (!el) return;
+
+    const beforeSnap = structuredClone(el);
+    const newName = document.getElementById("editName").value.trim() || el.name;
+    const newMaterial = document.getElementById("editMaterial").value.trim() || el.material;
+    const newColor = editColorInput.value.toLowerCase();
+    const newX = parseFloat(document.getElementById("editPosX").value);
+    const newZ = parseFloat(document.getElementById("editPosZ").value);
+    const newW = Math.max(0.05, parseFloat(document.getElementById("editSizeW").value));
+    const newH = Math.max(0.1, parseFloat(document.getElementById("editSizeH").value));
+    const newD = Math.max(0.05, parseFloat(document.getElementById("editSizeD").value));
+    const reason = document.getElementById("editReason").value.trim();
+
+    const [oldX, oldY, oldZ, oldW, oldH, oldD] = el.box;
+    const diffs = [];
+
+    if (newName !== el.name) {
+      diffs.push({ field: "構件名稱", before: el.name, after: newName });
+    }
+    if (newMaterial !== (el.material || "")) {
+      diffs.push({ field: "材質設定", before: el.material || "未設定", after: newMaterial });
+    }
+    if (newColor !== (el.color || "").toLowerCase()) {
+      diffs.push({ field: "外觀顏色", before: el.color || "#94a3b8", after: newColor });
+    }
+    if (!Number.isNaN(newX) && Math.abs(newX - oldX) >= 0.01) {
+      diffs.push({ field: "X 位置", before: `${oldX.toFixed(2)}m`, after: `${newX.toFixed(2)}m` });
+    }
+    if (!Number.isNaN(newZ) && Math.abs(newZ - oldZ) >= 0.01) {
+      diffs.push({ field: "Z 位置", before: `${oldZ.toFixed(2)}m`, after: `${newZ.toFixed(2)}m` });
+    }
+    if (!Number.isNaN(newW) && Math.abs(newW - oldW) >= 0.01) {
+      diffs.push({ field: "寬度 W", before: `${oldW.toFixed(2)}m`, after: `${newW.toFixed(2)}m` });
+    }
+    if (!Number.isNaN(newH) && Math.abs(newH - oldH) >= 0.01) {
+      diffs.push({ field: "高度 H", before: `${oldH.toFixed(2)}m`, after: `${newH.toFixed(2)}m` });
+    }
+    if (!Number.isNaN(newD) && Math.abs(newD - oldD) >= 0.01) {
+      diffs.push({ field: "深度 D", before: `${oldD.toFixed(2)}m`, after: `${newD.toFixed(2)}m` });
+    }
+
+    if (diffs.length === 0 && !reason) {
+      alert("尚未修改任何構件參數，請更改至少一個欄位或填寫變更原因。");
+      return;
+    }
+
+    el.name = newName;
+    el.material = newMaterial;
+    el.color = newColor;
+    el.box = [
+      Number.isNaN(newX) ? oldX : newX,
+      oldY,
+      Number.isNaN(newZ) ? oldZ : newZ,
+      Number.isNaN(newW) ? oldW : newW,
+      Number.isNaN(newH) ? oldH : newH,
+      Number.isNaN(newD) ? oldD : newD
+    ];
+    el.area = `${(el.box[3] * el.box[5]).toFixed(1)} m²`;
+    el.volume = `${(el.box[3] * el.box[4] * el.box[5]).toFixed(2)} m³`;
+
+    recordChange({
+      category: "element",
+      action: "modify",
+      title: `修改構件：${el.name}`,
+      targetId: el.id,
+      level: el.level,
+      diffs: diffs.length ? diffs : [{ field: "備註更新", before: "-", after: reason }],
+      note: reason,
+      snapshotBefore: beforeSnap
+    });
+
+    clientEditForm.hidden = true;
+    selectElement(el);
+    requestRender();
+  });
+
+  document.getElementById("btnDeleteSelected").addEventListener("click", () => {
+    const idx = state.project.elements.findIndex(e => e.id === state.selectedId);
+    if (idx === -1) return;
+    const target = state.project.elements[idx];
+    const reason = prompt(`確定要標記移除「${target.name}」嗎？\n請輸入移除原因（將寫入業主變更紀錄，日後可一鍵還原）：`, "業主評估需移除此構件");
+    if (reason === null) return;
+
+    const snap = structuredClone(target);
+    state.project.elements.splice(idx, 1);
+    recordChange({
+      category: "element",
+      action: "delete",
+      title: `移除構件：${snap.name}`,
+      targetId: snap.id,
+      level: snap.level,
+      location: { x: snap.box[0] + snap.box[3] * 0.5, y: snap.box[1] + 1.5, z: snap.box[2] + snap.box[5] * 0.5 },
+      diffs: [{ field: "構件狀態", before: `${snap.name} (${snap.level})`, after: "已標記移除" }],
+      note: reason.trim() || "業主移除構件",
+      snapshotBefore: snap
+    });
+    selectElement(null);
+    activateRightTab("changes");
+    requestRender();
   });
 
   // ================= 3D INTERACTIONS =================
@@ -268,8 +836,9 @@
   const sectionSlider = document.getElementById("sectionCutSlider");
   sectionSlider.addEventListener("input", () => {
     const val = parseFloat(sectionSlider.value);
+    const maxVal = parseFloat(sectionSlider.max);
     state.sectionCutY = val;
-    document.getElementById("sectionCutVal").textContent = val >= 11.8 ? "全高" : `${val.toFixed(1)}m`;
+    document.getElementById("sectionCutVal").textContent = val >= maxVal - 0.2 ? "全高" : `${val.toFixed(1)}m`;
     requestRender();
   });
 
@@ -287,8 +856,9 @@
 
   document.getElementById("btnReset3dCam").addEventListener("click", () => {
     state.cam3d = { yaw: 0.65, pitch: 0.42, dist: 27, target: [0, 4.5, 0] };
-    sectionSlider.value = 12;
-    state.sectionCutY = 12;
+    const maxVal = parseFloat(sectionSlider.max);
+    sectionSlider.value = String(maxVal);
+    state.sectionCutY = maxVal;
     document.getElementById("sectionCutVal").textContent = "全高";
     requestRender();
   });
@@ -535,20 +1105,20 @@
 
   function renderIssues() {
     const list = document.getElementById("issueList");
-    document.getElementById("issueCountBadge").textContent = state.project.issues.length;
+    document.getElementById("issueCountBadge").textContent = (state.project.issues || []).length;
     const sevText = { high: "高優先", medium: "中優先", low: "一般備註" };
 
     list.innerHTML = "";
-    state.project.issues.forEach(iss => {
+    (state.project.issues || []).forEach(iss => {
       const card = document.createElement("div");
       card.className = "issue-card";
       card.innerHTML = `
         <div class="issue-head">
-          <span class="severity-tag sev-${iss.severity}">${sevText[iss.severity] || "備註"}</span>
-          <span class="issue-meta">${iss.id} ・ ${iss.level} ・ ${iss.author}</span>
+          <span class="severity-tag sev-${escapeHtml(iss.severity)}">${sevText[iss.severity] || "備註"}</span>
+          <span class="issue-meta">${escapeHtml(iss.id)} ・ ${escapeHtml(iss.level)} ・ ${escapeHtml(iss.author)}</span>
         </div>
-        <div class="issue-title">${iss.title}</div>
-        <div class="issue-desc">${iss.desc}</div>
+        <div class="issue-title">${escapeHtml(iss.title)}</div>
+        <div class="issue-desc">${escapeHtml(iss.desc)}</div>
       `;
       card.addEventListener("click", () => {
         setLevel(iss.level);
@@ -572,6 +1142,7 @@
   const issueModal = document.getElementById("issueModal");
   const openIssueModal = () => {
     issueModal.hidden = false;
+    document.getElementById("issueAuthor").value = `${state.actor.role} (${state.actor.name})`;
     document.getElementById("issueTitle").focus();
   };
   const closeIssueModal = () => { issueModal.hidden = true; };
@@ -588,7 +1159,7 @@
       id: `ISS-${num}`,
       title: document.getElementById("issueTitle").value.trim(),
       severity: document.getElementById("issueSeverity").value,
-      author: document.getElementById("issueAuthor").value.trim() || "設計團隊",
+      author: document.getElementById("issueAuthor").value.trim() || state.actor.name,
       level: state.vr.level,
       x: Number((state.vr.x + Math.sin(state.vr.yaw) * 1.4).toFixed(2)),
       z: Number((state.vr.z - Math.cos(state.vr.yaw) * 1.4).toFixed(2)),
@@ -597,6 +1168,19 @@
     };
     state.project.issues.unshift(newIssue);
     renderIssues();
+
+    const lv = state.project.levels.find(l => l.code === newIssue.level);
+    recordChange({
+      category: "issue",
+      action: "issue",
+      title: `新增審查標註：${newIssue.title}`,
+      targetId: newIssue.id,
+      level: newIssue.level,
+      location: { x: newIssue.x, y: (lv ? lv.elevation : 0) + 1.8, z: newIssue.z, yaw: newIssue.yaw },
+      diffs: [{ field: "標註內容", before: "", after: newIssue.desc }],
+      note: `座標 (${newIssue.x}, ${newIssue.z}) ・ 優先級：${newIssue.severity}`
+    });
+
     activateRightTab("issues");
     e.target.reset();
     closeIssueModal();
@@ -604,7 +1188,330 @@
     logSync(`新增審查標註 ${newIssue.id}: ${newIssue.title}`);
   });
 
-  // ================= REVIT PLUGIN BRIDGE & IMPORT/EXPORT =================
+  // ================= REVIT / IFC / JSON RECOGNITION & IMPORT CENTER =================
+  const importModal = document.getElementById("importModal");
+  const importDropzone = document.getElementById("importDropzone");
+  const importResultBox = document.getElementById("importResultBox");
+  const currentFileMetaBox = document.getElementById("currentFileMetaBox");
+  const btnConfirmImport = document.getElementById("btnConfirmImport");
+  const revitFileInput = document.getElementById("revitFileInput");
+  const globalDropOverlay = document.getElementById("globalDropOverlay");
+
+  function renderCurrentFileMeta() {
+    const m = state.project.loadedFileMeta;
+    if (!m) {
+      currentFileMetaBox.hidden = true;
+      return;
+    }
+    currentFileMetaBox.hidden = false;
+    currentFileMetaBox.innerHTML = `
+      <div class="section-title" style="margin-bottom:6px;">
+        <span>目前工作區載入檔案資訊</span>
+        <span class="badge-count">${escapeHtml(m.verified ? "已驗證" : "未驗證")}</span>
+      </div>
+      <div class="meta-grid" style="margin-bottom:0;">
+        <div class="meta-k">專案檔名</div><div class="meta-v">${escapeHtml(m.fileName || state.project.projectName)}</div>
+        <div class="meta-k">檔案類型</div><div class="meta-v">${escapeHtml(m.fileTypeLabel || "-")}</div>
+        <div class="meta-k">Revit 版本</div><div class="meta-v">${escapeHtml(m.revitVersion || state.project.revitVersion || "-")}</div>
+        <div class="meta-k">檔案指紋</div><div class="meta-v"><code>${escapeHtml(m.sha256 || "-")}</code>（${escapeHtml(m.sizeLabel || "-")}）</div>
+      </div>
+    `;
+  }
+
+  function openImportModal() {
+    pendingImport = null;
+    importResultBox.hidden = true;
+    btnConfirmImport.hidden = true;
+    renderCurrentFileMeta();
+    importModal.hidden = false;
+  }
+
+  function closeImportModal() {
+    importModal.hidden = true;
+    pendingImport = null;
+  }
+
+  document.getElementById("btnImportRevit").addEventListener("click", openImportModal);
+  document.getElementById("btnProjectInfo").addEventListener("click", openImportModal);
+  document.getElementById("closeImportModal").addEventListener("click", closeImportModal);
+  document.getElementById("cancelImportModal").addEventListener("click", closeImportModal);
+  document.getElementById("btnChooseRevitFile").addEventListener("click", e => {
+    e.stopPropagation();
+    revitFileInput.click();
+  });
+  importDropzone.addEventListener("click", () => revitFileInput.click());
+
+  function computeJsonDiffSummary(oldElements, newElements) {
+    const oldMap = new Map(oldElements.map(e => [e.id, e]));
+    const newMap = new Map(newElements.map(e => [e.id, e]));
+    let added = 0;
+    let removed = 0;
+    let modified = 0;
+
+    for (const [id, el] of newMap.entries()) {
+      const prev = oldMap.get(id);
+      if (!prev) {
+        added++;
+      } else if (
+        prev.name !== el.name ||
+        prev.material !== el.material ||
+        prev.color !== el.color ||
+        JSON.stringify(prev.box) !== JSON.stringify(el.box)
+      ) {
+        modified++;
+      }
+    }
+    for (const id of oldMap.keys()) {
+      if (!newMap.has(id)) removed++;
+    }
+    return { added, removed, modified };
+  }
+
+  async function handleFileInspect(file) {
+    if (!file) return;
+    importModal.hidden = false;
+    importResultBox.hidden = false;
+    btnConfirmImport.hidden = true;
+    importResultBox.innerHTML = `<div class="verify-banner verify-info">⏳ 正在掃描檔案二進位標頭與中繼資訊：<strong>${escapeHtml(file.name)}</strong> ...</div>`;
+
+    try {
+      const result = await window.RevitFileParser.parseFile(file);
+      pendingImport = result;
+
+      if (result.kind === "revit-binary") {
+        const m = result.meta;
+        const bannerCls = m.verified ? "verify-ok" : (m.isOle2 ? "verify-info" : "verify-warn");
+        const bannerMsg = m.verified
+          ? `✅ <strong>已識別為正統 Autodesk Revit 檔案（OLE2 結構驗證通過）</strong><br/>成功讀取內部 BasicFileInfo 與 Revit 版本資訊。`
+          : m.isOle2
+            ? `ℹ️ <strong>偵測到 OLE2 複合檔案結構</strong>，但未於掃描區段讀取到完整 Revit 標記，仍可作為 Revit 專案匯入管理。`
+            : `⚠️ <strong>非標準 Revit OLE2 二進位標頭</strong>：此檔案副檔名為 .${escapeHtml(result.extension)}，但標頭不符 Microsoft Structured Storage 格式（可能為測試檔或已損毀）。仍可強制匯入作為專案追蹤。`;
+
+        importResultBox.innerHTML = `
+          <div class="verify-banner ${bannerCls}">${bannerMsg}</div>
+          <div class="meta-grid">
+            <div class="meta-k">檔案名稱</div><div class="meta-v"><strong>${escapeHtml(result.fileName)}</strong></div>
+            <div class="meta-k">識別類型</div><div class="meta-v">${escapeHtml(m.fileTypeLabel)}</div>
+            <div class="meta-k">Revit 版本</div><div class="meta-v">${escapeHtml(m.revitVersion)}</div>
+            <div class="meta-k">Build 資訊</div><div class="meta-v">${escapeHtml(m.buildInfo)}</div>
+            <div class="meta-k">檔案大小</div><div class="meta-v">${escapeHtml(result.sizeLabel)}（最後修改：${escapeHtml(result.lastModified)}）</div>
+            <div class="meta-k">SHA-256 指紋</div><div class="meta-v"><code>${escapeHtml(result.sha256)}</code></div>
+            <div class="meta-k">最後存檔者</div><div class="meta-v">${escapeHtml(m.username)}</div>
+            <div class="meta-k">工作共用</div><div class="meta-v">${escapeHtml(m.worksharing)}</div>
+            <div class="meta-k">中央 / 存檔路徑</div><div class="meta-v">${escapeHtml(m.centralPath)}</div>
+            <div class="meta-k">偵測內部流</div><div class="meta-v">${m.detectedStreams.length ? escapeHtml(m.detectedStreams.join(", ")) : "無"}</div>
+          </div>
+          <div class="verify-banner verify-info" style="margin-bottom:0;">
+            💡 確認匯入後，工作區將載入此 Revit 專案中繼資訊並寫入變更紀錄（因瀏覽器端無法直接解密 Autodesk 原生壓縮幾何，3D/2D/VR 視圖將維持可互動建築框架供業主審查修改；若要 100% 呈現原始 3D 幾何，請由 Revit 匯出 <code>.ifc</code> 或透過外掛匯出 <code>.json</code>）。
+          </div>
+        `;
+        btnConfirmImport.hidden = false;
+      } else if (result.kind === "ifc") {
+        const ifc = result.ifc;
+        const typeSummary = Object.entries(ifc.countsByType)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join("、") || "僅含基礎樓層";
+        importResultBox.innerHTML = `
+          <div class="verify-banner verify-ok">
+            ✅ <strong>已識別並解析 OpenBIM IFC 檔案（${escapeHtml(ifc.schema)}）</strong><br/>
+            成功解析出 ${ifc.project.levels.length} 個樓層、共偵測 ${ifc.totalDetected} 個實體構件（載入 ${ifc.project.elements.length} 個至 3D/2D/VR 工作區）。
+          </div>
+          <div class="meta-grid" style="margin-bottom:0;">
+            <div class="meta-k">檔案名稱</div><div class="meta-v"><strong>${escapeHtml(result.fileName)}</strong></div>
+            <div class="meta-k">IFC 架構</div><div class="meta-v">${escapeHtml(ifc.schema)}</div>
+            <div class="meta-k">專案名稱</div><div class="meta-v">${escapeHtml(ifc.projectTitle)}</div>
+            <div class="meta-k">檔案大小</div><div class="meta-v">${escapeHtml(result.sizeLabel)}</div>
+            <div class="meta-k">偵測構件分布</div><div class="meta-v">${escapeHtml(typeSummary)}</div>
+          </div>
+        `;
+        btnConfirmImport.hidden = false;
+      } else if (result.kind === "json") {
+        const diff = computeJsonDiffSummary(state.project.elements, result.project.elements);
+        result.diffSummary = diff;
+        importResultBox.innerHTML = `
+          <div class="verify-banner verify-ok">
+            ✅ <strong>已識別為 Revit 外掛模型 JSON</strong><br/>
+            內含 ${result.project.elements.length} 個建築構件、${(result.project.levels || []).length} 個樓層，將完整更新 3D / 2D / VR 三視圖。
+          </div>
+          <div class="meta-grid" style="margin-bottom:0;">
+            <div class="meta-k">檔案名稱</div><div class="meta-v"><strong>${escapeHtml(result.fileName)}</strong></div>
+            <div class="meta-k">專案名稱</div><div class="meta-v">${escapeHtml(result.project.projectName || result.fileName)}</div>
+            <div class="meta-k">與現有模型比對</div><div class="meta-v">新增 ${diff.added}、修改 ${diff.modified}、移除 ${diff.removed} 個構件</div>
+          </div>
+        `;
+        btnConfirmImport.hidden = false;
+      }
+    } catch (err) {
+      pendingImport = null;
+      importResultBox.innerHTML = `<div class="verify-banner verify-warn">❌ 檔案識別失敗：${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  btnConfirmImport.addEventListener("click", () => {
+    if (!pendingImport) return;
+    const prevName = state.project.projectName;
+    const prevVer = state.project.revitVersion;
+    const importedAt = new Date().toLocaleString("zh-Hant", { hour12: false });
+
+    if (pendingImport.kind === "revit-binary") {
+      const m = pendingImport.meta;
+      state.project.projectName = pendingImport.fileName;
+      state.project.revitVersion = m.revitVersion;
+      state.project.loadedFileMeta = {
+        fileName: pendingImport.fileName,
+        fileTypeLabel: m.fileTypeLabel,
+        revitVersion: m.revitVersion,
+        verified: m.verified,
+        sizeLabel: pendingImport.sizeLabel,
+        sha256: pendingImport.sha256,
+        username: m.username,
+        centralPath: m.centralPath,
+        importedAt
+      };
+      updateProjectHeader();
+      recordChange({
+        category: "import",
+        action: "import",
+        title: `匯入並識別 Revit 檔案：${pendingImport.fileName}`,
+        targetId: pendingImport.sha256,
+        level: "ALL",
+        diffs: [
+          { field: "載入專案檔", before: prevName, after: pendingImport.fileName },
+          { field: "Revit 版本", before: prevVer || "-", after: m.revitVersion },
+          { field: "OLE2 驗證", before: "", after: m.verified ? "已驗證正統 Revit 檔案" : "非標準檔頭（強制載入）" }
+        ],
+        note: `檔案大小 ${pendingImport.sizeLabel}・最後存檔者：${m.username}`
+      });
+      logSync(`已識別並匯入 Revit 檔案：${pendingImport.fileName} (${m.revitVersion})`);
+    } else if (pendingImport.kind === "ifc") {
+      const ifc = pendingImport.ifc;
+      state.project = ifc.project;
+      state.project.loadedFileMeta = {
+        fileName: pendingImport.fileName,
+        fileTypeLabel: `OpenBIM IFC 檔案 (${ifc.schema})`,
+        revitVersion: `OpenBIM ${ifc.schema}`,
+        verified: true,
+        sizeLabel: pendingImport.sizeLabel,
+        sha256: "IFC-STEP",
+        importedAt
+      };
+      state.activeLevel = "ALL";
+      state.vr.level = state.project.levels[0]?.code || "1F";
+      state.selectedId = null;
+      updateProjectHeader();
+      renderLevels();
+      renderWaypoints();
+      renderIssues();
+      selectElement(null);
+      recordChange({
+        category: "import",
+        action: "import",
+        title: `匯入 IFC 建築模型：${pendingImport.fileName}`,
+        targetId: ifc.schema,
+        level: "ALL",
+        diffs: [
+          { field: "載入專案檔", before: prevName, after: pendingImport.fileName },
+          { field: "解析結果", before: "", after: `${ifc.project.levels.length} 樓層 / ${ifc.project.elements.length} 構件` }
+        ],
+        note: `由 OpenBIM ${ifc.schema} 匯入`
+      });
+      logSync(`成功解析並匯入 IFC 模型：${pendingImport.fileName} (${ifc.project.elements.length} 個構件)`);
+    } else if (pendingImport.kind === "json") {
+      const diff = pendingImport.diffSummary || computeJsonDiffSummary(state.project.elements, pendingImport.project.elements);
+      state.project = pendingImport.project;
+      if (!Array.isArray(state.project.levels) || !state.project.levels.length) {
+        state.project.levels = structuredClone(window.DEFAULT_BIM_PROJECT.levels);
+      }
+      if (!Array.isArray(state.project.issues)) state.project.issues = [];
+      if (!Array.isArray(state.project.waypoints)) state.project.waypoints = [];
+      if (!Array.isArray(state.project.rooms)) state.project.rooms = [];
+      if (!Array.isArray(state.project.doors)) state.project.doors = [];
+      state.project.loadedFileMeta = {
+        fileName: pendingImport.fileName,
+        fileTypeLabel: "Revit 外掛幾何 JSON (.json)",
+        revitVersion: state.project.revitVersion || "Revit JSON",
+        verified: true,
+        sizeLabel: pendingImport.sizeLabel,
+        sha256: "JSON-MODEL",
+        importedAt
+      };
+      state.activeLevel = "ALL";
+      state.vr.level = state.project.levels[0]?.code || "1F";
+      state.selectedId = null;
+      updateProjectHeader();
+      renderLevels();
+      renderWaypoints();
+      renderIssues();
+      selectElement(null);
+      recordChange({
+        category: "import",
+        action: "import",
+        title: `匯入 Revit 模型 JSON：${pendingImport.fileName}`,
+        targetId: `${state.project.elements.length} 構件`,
+        level: "ALL",
+        diffs: [
+          { field: "載入專案檔", before: prevName, after: state.project.projectName || pendingImport.fileName },
+          { field: "模型差異比對", before: "", after: `新增 ${diff.added} / 修改 ${diff.modified} / 移除 ${diff.removed}` }
+        ],
+        note: `完整幾何匯入，檔案大小 ${pendingImport.sizeLabel}`
+      });
+      logSync(`成功載入專案 JSON (${state.project.elements.length} 個構件)`);
+    }
+
+    persistWorkspace();
+    closeImportModal();
+    activateRightTab("changes");
+    requestRender();
+  });
+
+  revitFileInput.addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (file) handleFileInspect(file);
+    e.target.value = "";
+  });
+
+  // Dropzone inside modal
+  importDropzone.addEventListener("dragover", e => {
+    e.preventDefault();
+    importDropzone.classList.add("dragover");
+  });
+  importDropzone.addEventListener("dragleave", () => {
+    importDropzone.classList.remove("dragover");
+  });
+  importDropzone.addEventListener("drop", e => {
+    e.preventDefault();
+    importDropzone.classList.remove("dragover");
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFileInspect(file);
+  });
+
+  // Global window Drag & Drop for Revit / IFC / JSON files
+  let dragDepth = 0;
+  window.addEventListener("dragenter", e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) {
+      dragDepth++;
+      globalDropOverlay.hidden = false;
+    }
+  });
+  window.addEventListener("dragover", e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) globalDropOverlay.hidden = true;
+  });
+  window.addEventListener("drop", e => {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      e.preventDefault();
+      dragDepth = 0;
+      globalDropOverlay.hidden = true;
+      handleFileInspect(e.dataTransfer.files[0]);
+    }
+  });
+
+  // ================= REVIT PLUGIN BRIDGE & EXPORT =================
   document.getElementById("btnRevitBridge").addEventListener("click", () => {
     activateRightTab("bridge");
   });
@@ -631,7 +1538,15 @@
         try {
           const msg = JSON.parse(evt.data);
           logSync(`收到 Revit 訊息: ${msg.type || "payload"}`);
-          if (msg.project) loadProjectJson(msg.project);
+          if (msg.project && Array.isArray(msg.project.elements)) {
+            pendingImport = {
+              kind: "json",
+              fileName: msg.project.projectName || "Revit即時推送.json",
+              sizeLabel: "WebSocket 串流",
+              project: msg.project
+            };
+            btnConfirmImport.click();
+          }
         } catch {
           logSync("收到非 JSON 格式封包");
         }
@@ -659,7 +1574,7 @@
       category: "MEP",
       revitCategory: "OST_MechanicalEquipment",
       family: "空調箱: AHU-2F-04 (來自 Revit 推送)",
-      level: "2F",
+      level: state.project.levels[1]?.code || state.project.levels[0]?.code || "2F",
       box: [6.0, 3.8, -4.8, 1.8, 1.5, 1.2],
       color: "#f59e0b",
       material: "鍍鋅防音鋼板",
@@ -668,42 +1583,18 @@
       phase: "新建工程"
     };
     state.project.elements.push(el);
-    setLevel("2F");
+    recordChange({
+      category: "element",
+      action: "add",
+      title: `Revit 外掛推送新增構件：${el.name}`,
+      targetId: el.id,
+      level: el.level,
+      diffs: [{ field: "新增構件", before: "", after: `${el.family} (${el.material})` }],
+      note: "來自 Revit Add-in 即時同步推送"
+    });
+    setLevel(el.level);
     selectElement(el);
     logSync(`模擬 Revit Add-in 推送新構件 ${newId}，三視圖已同步更新！`);
-  });
-
-  function loadProjectJson(data) {
-    if (!data || !Array.isArray(data.elements)) {
-      alert("JSON 格式不符：需包含 elements 陣列。可先至「Revit 串接」分頁下載格式範例。");
-      return;
-    }
-    state.project = data;
-    document.getElementById("projectNameLabel").textContent = data.projectName || "匯入專案.rvt";
-    state.selectedId = null;
-    renderWaypoints();
-    renderIssues();
-    requestRender();
-    logSync(`成功載入專案 JSON (${data.elements.length} 個構件)`);
-  }
-
-  document.getElementById("btnImportJson").addEventListener("click", () => {
-    document.getElementById("jsonFileInput").click();
-  });
-
-  document.getElementById("jsonFileInput").addEventListener("change", e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        loadProjectJson(JSON.parse(reader.result));
-      } catch (err) {
-        alert("JSON 解析失敗：" + err.message);
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = "";
   });
 
   function downloadJson(filename, obj) {
@@ -724,12 +1615,16 @@
     downloadJson("bim-vr-review-report.json", {
       exportedAt: new Date().toISOString(),
       projectName: state.project.projectName,
+      revitVersion: state.project.revitVersion,
+      loadedFileMeta: state.project.loadedFileMeta,
       totalElements: state.project.elements.length,
+      totalClientChanges: state.changeLogs.length,
       vrCameraState: state.vr,
+      clientChangeLogs: state.changeLogs,
       issues: state.project.issues
     });
-    logSync("已匯出 BIM × VR 審查報告 JSON");
+    logSync("已匯出完整 BIM × VR 審查與業主變更報告 JSON");
   });
 
-  logSync("RevitSync Hub 初始化完成 (3D / 2D / VR 三視圖已同步)");
+  logSync("RevitSync Hub 初始化完成（已啟用 Revit 檔案識別與業主變更追蹤）");
 })();
