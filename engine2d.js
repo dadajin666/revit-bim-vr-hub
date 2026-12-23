@@ -41,28 +41,41 @@
     render(state) {
       const { w, h, dpr } = this.resize();
       const ctx = this.ctx;
+      const { project, cam2d, show2dGrid, visibleCategories, selectedId, vr, measurePoints } = state;
+      const planLevel = this.getPlanLevel(state);
+      const useWebIfc = Boolean(window.IfcWebEngine && window.IfcWebEngine.active);
+
+      if (useWebIfc) {
+        // 先以 Three.js 正交水平剖切渲染 1:1 真實 IFC 平面圖作為底圖
+        window.IfcWebEngine.render2DUnderlay(this.canvas, state, planLevel);
+      }
+
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Drafting paper background
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(0, 0, w, h);
-
-      const { project, cam2d, show2dGrid, visibleCategories, selectedId, vr, measurePoints } = state;
-      const planLevel = this.getPlanLevel(state);
+      if (!useWebIfc) {
+        // Drafting paper background
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, w, h);
+      }
 
       // Background subtle 1m drafting grid
       if (show2dGrid) {
-        ctx.strokeStyle = "#e2e8f0";
+        ctx.strokeStyle = useWebIfc ? "rgba(148, 163, 184, 0.22)" : "#e2e8f0";
         ctx.lineWidth = 0.6;
-        for (let gx = -16; gx <= 16; gx += 1) {
+        const minGx = Math.floor(cam2d.x - w / (2 * cam2d.scale)) - 1;
+        const maxGx = Math.ceil(cam2d.x + w / (2 * cam2d.scale)) + 1;
+        const minGz = Math.floor(cam2d.z - h / (2 * cam2d.scale)) - 1;
+        const maxGz = Math.ceil(cam2d.z + h / (2 * cam2d.scale)) + 1;
+        const step = (maxGx - minGx) > 60 ? 5 : 1;
+        for (let gx = Math.floor(minGx / step) * step; gx <= maxGx; gx += step) {
           const [sx] = this.worldToScreen(gx, 0, cam2d, w, h);
           ctx.beginPath();
           ctx.moveTo(sx, 0);
           ctx.lineTo(sx, h);
           ctx.stroke();
         }
-        for (let gz = -12; gz <= 12; gz += 1) {
+        for (let gz = Math.floor(minGz / step) * step; gz <= maxGz; gz += step) {
           const [, sz] = this.worldToScreen(0, gz, cam2d, w, h);
           ctx.beginPath();
           ctx.moveTo(0, sz);
@@ -71,57 +84,60 @@
         }
       }
 
-      // Draw Floor Slab footprint first
-      const levelEls = project.elements.filter(el => el.level === planLevel && visibleCategories[el.category]);
       this.drawnElements = [];
 
-      const order = { Floor: 1, Furniture: 2, Curtain: 3, Wall: 4, Column: 5, MEP: 6 };
-      const sorted = [...levelEls].sort((a, b) => (order[a.category] || 3) - (order[b.category] || 3));
+      if (!useWebIfc) {
+        // Draw Floor Slab footprint first
+        const levelEls = project.elements.filter(el => el.level === planLevel && visibleCategories[el.category]);
 
-      for (const el of sorted) {
-        const [bx, , bz, bw, , bd] = el.box;
-        const [sx, sy] = this.worldToScreen(bx, bz, cam2d, w, h);
-        const sw = bw * cam2d.scale;
-        const sh = bd * cam2d.scale;
-        const isSelected = el.id === selectedId;
+        const order = { Floor: 1, Furniture: 2, Curtain: 3, Wall: 4, Column: 5, MEP: 6 };
+        const sorted = [...levelEls].sort((a, b) => (order[a.category] || 3) - (order[b.category] || 3));
 
-        if (el.category === "Floor") {
-          ctx.fillStyle = el.color === "#d97706" ? "#fef3c7" : "#ffffff";
-          ctx.fillRect(sx, sy, sw, sh);
-          ctx.strokeStyle = isSelected ? "#2563eb" : "#94a3b8";
-          ctx.lineWidth = isSelected ? 2 : 1;
-          ctx.strokeRect(sx, sy, sw, sh);
-        } else if (el.category === "Wall") {
-          ctx.fillStyle = isSelected ? "#2563eb" : "#334155";
-          ctx.fillRect(sx, sy, Math.max(2, sw), Math.max(2, sh));
-        } else if (el.category === "Column") {
-          ctx.fillStyle = isSelected ? "#2563eb" : "#0f172a";
-          ctx.fillRect(sx, sy, sw, sh);
-        } else if (el.category === "Curtain") {
-          ctx.fillStyle = isSelected ? "#2563eb" : "#bae6fd";
-          ctx.fillRect(sx, sy, Math.max(3, sw), Math.max(3, sh));
-          ctx.strokeStyle = "#0284c7";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(sx, sy, Math.max(3, sw), Math.max(3, sh));
-        } else if (el.category === "Furniture") {
-          ctx.fillStyle = isSelected ? "rgba(37, 99, 235, 0.25)" : "rgba(16, 185, 129, 0.16)";
-          ctx.fillRect(sx, sy, sw, sh);
-          ctx.strokeStyle = isSelected ? "#2563eb" : "#059669";
-          ctx.lineWidth = isSelected ? 2 : 1;
-          ctx.strokeRect(sx, sy, sw, sh);
-        } else if (el.category === "MEP") {
-          ctx.save();
-          ctx.setLineDash([5, 3]);
-          ctx.fillStyle = isSelected ? "rgba(37, 99, 235, 0.35)" : "rgba(245, 158, 11, 0.28)";
-          ctx.fillRect(sx, sy, Math.max(4, sw), Math.max(4, sh));
-          ctx.strokeStyle = isSelected ? "#2563eb" : "#d97706";
-          ctx.lineWidth = 1.4;
-          ctx.strokeRect(sx, sy, Math.max(4, sw), Math.max(4, sh));
-          ctx.restore();
-        }
+        for (const el of sorted) {
+          const [bx, , bz, bw, , bd] = el.box;
+          const [sx, sy] = this.worldToScreen(bx, bz, cam2d, w, h);
+          const sw = bw * cam2d.scale;
+          const sh = bd * cam2d.scale;
+          const isSelected = el.id === selectedId;
 
-        if (el.category !== "Floor") {
-          this.drawnElements.push({ el, x: sx, y: sy, w: Math.max(6, sw), h: Math.max(6, sh) });
+          if (el.category === "Floor") {
+            ctx.fillStyle = el.color === "#d97706" ? "#fef3c7" : "#ffffff";
+            ctx.fillRect(sx, sy, sw, sh);
+            ctx.strokeStyle = isSelected ? "#2563eb" : "#94a3b8";
+            ctx.lineWidth = isSelected ? 2 : 1;
+            ctx.strokeRect(sx, sy, sw, sh);
+          } else if (el.category === "Wall") {
+            ctx.fillStyle = isSelected ? "#2563eb" : "#334155";
+            ctx.fillRect(sx, sy, Math.max(2, sw), Math.max(2, sh));
+          } else if (el.category === "Column") {
+            ctx.fillStyle = isSelected ? "#2563eb" : "#0f172a";
+            ctx.fillRect(sx, sy, sw, sh);
+          } else if (el.category === "Curtain") {
+            ctx.fillStyle = isSelected ? "#2563eb" : "#bae6fd";
+            ctx.fillRect(sx, sy, Math.max(3, sw), Math.max(3, sh));
+            ctx.strokeStyle = "#0284c7";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx, sy, Math.max(3, sw), Math.max(3, sh));
+          } else if (el.category === "Furniture") {
+            ctx.fillStyle = isSelected ? "rgba(37, 99, 235, 0.25)" : "rgba(16, 185, 129, 0.16)";
+            ctx.fillRect(sx, sy, sw, sh);
+            ctx.strokeStyle = isSelected ? "#2563eb" : "#059669";
+            ctx.lineWidth = isSelected ? 2 : 1;
+            ctx.strokeRect(sx, sy, sw, sh);
+          } else if (el.category === "MEP") {
+            ctx.save();
+            ctx.setLineDash([5, 3]);
+            ctx.fillStyle = isSelected ? "rgba(37, 99, 235, 0.35)" : "rgba(245, 158, 11, 0.28)";
+            ctx.fillRect(sx, sy, Math.max(4, sw), Math.max(4, sh));
+            ctx.strokeStyle = isSelected ? "#2563eb" : "#d97706";
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(sx, sy, Math.max(4, sw), Math.max(4, sh));
+            ctx.restore();
+          }
+
+          if (el.category !== "Floor") {
+            this.drawnElements.push({ el, x: sx, y: sy, w: Math.max(6, sw), h: Math.max(6, sh) });
+          }
         }
       }
 
@@ -164,8 +180,13 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        const [topY] = [this.worldToScreen(0, -8.8, cam2d, w, h)[1]];
-        const [, botY] = this.worldToScreen(0, 8.5, cam2d, w, h);
+        const minZPos = project.gridAxes.z.length ? Math.min(...project.gridAxes.z.map(a => a.pos)) : -7;
+        const maxZPos = project.gridAxes.z.length ? Math.max(...project.gridAxes.z.map(a => a.pos)) : 7;
+        const minXPos = project.gridAxes.x.length ? Math.min(...project.gridAxes.x.map(a => a.pos)) : -10;
+        const maxXPos = project.gridAxes.x.length ? Math.max(...project.gridAxes.x.map(a => a.pos)) : 10;
+
+        const [topY] = [this.worldToScreen(0, minZPos - 1.8, cam2d, w, h)[1]];
+        const [, botY] = this.worldToScreen(0, maxZPos + 1.5, cam2d, w, h);
         for (const ax of project.gridAxes.x) {
           const [sx] = this.worldToScreen(ax.pos, 0, cam2d, w, h);
           ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
@@ -188,8 +209,8 @@
           ctx.fillText(ax.label, sx, topY + 0.5);
         }
 
-        const [leftX] = this.worldToScreen(-12.2, 0, cam2d, w, h);
-        const [rightX] = this.worldToScreen(11.4, 0, cam2d, w, h);
+        const [leftX] = this.worldToScreen(minXPos - 2.2, 0, cam2d, w, h);
+        const [rightX] = this.worldToScreen(maxXPos + 1.4, 0, cam2d, w, h);
         for (const az of project.gridAxes.z) {
           const [, sy] = this.worldToScreen(0, az.pos, cam2d, w, h);
           ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";

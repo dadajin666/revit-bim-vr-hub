@@ -636,7 +636,7 @@
   }
 
   // 統一檔案識別與解析入口
-  async function parseFile(file) {
+  async function parseFile(file, onProgress) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
     const baseInfo = {
       fileName: file.name,
@@ -647,6 +647,7 @@
     };
 
     if (ext === "rvt" || ext === "rfa" || ext === "rte") {
+      if (onProgress) onProgress(`正在掃描 ${file.name} 二進位 OLE2 標頭與內嵌縮圖...`);
       const buffer = await file.arrayBuffer();
       const bytes = new Uint8Array(buffer);
       const sha256 = await computeSha256Short(buffer);
@@ -662,12 +663,51 @@
     }
 
     if (ext === "ifc") {
-      const text = await file.text();
-      const isValidIfc = /ISO-10303-21/i.test(text) && /DATA;/i.test(text);
-      if (!isValidIfc) {
+      const buffer = await file.arrayBuffer();
+      const uint8 = new Uint8Array(buffer);
+      // 先以文字標頭檢查是否為標準 ISO-10303-21 IFC
+      const headPreview = new TextDecoder("latin1").decode(uint8.subarray(0, Math.min(uint8.length, 4096)));
+      if (!/ISO-10303-21/i.test(headPreview)) {
         throw new Error("此檔案缺少 ISO-10303-21 STEP 標頭，不是有效的 IFC 模型檔案。");
       }
+
+      // 若 Three.js + web-ifc 模組仍在初次載入中，最多等候 6 秒
+      if (!window.IfcWebEngine) {
+        if (onProgress) onProgress("正在載入 Three.js + web-ifc 專業 BIM 引擎...");
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 6000);
+          window.addEventListener("ifc-engine-ready", () => {
+            clearTimeout(timer);
+            resolve();
+          }, { once: true });
+        });
+      }
+
+      // 優先使用 Three.js + web-ifc WebAssembly 真實 1:1 幾何引擎解析
+      if (window.IfcWebEngine) {
+        try {
+          const webParsed = await window.IfcWebEngine.loadIfcBuffer(uint8, file.name, onProgress);
+          return {
+            kind: "ifc-web",
+            ...baseInfo,
+            ifc: webParsed
+          };
+        } catch (webErr) {
+          console.warn("[RevitSync] web-ifc 真實幾何解析回退至輕量 STEP 模式：", webErr);
+          const text = new TextDecoder("utf-8", { fatal: false }).decode(uint8);
+          const fallback = parseIfcText(text, file.name);
+          fallback.fallbackReason = webErr.message || "檔案內無可渲染之 3D 幾何實體";
+          return {
+            kind: "ifc",
+            ...baseInfo,
+            ifc: fallback
+          };
+        }
+      }
+
+      const text = new TextDecoder("utf-8", { fatal: false }).decode(uint8);
       const parsed = parseIfcText(text, file.name);
+      parsed.fallbackReason = "Three.js + web-ifc 引擎尚未載入完成（可能處於離線環境）";
       return {
         kind: "ifc",
         ...baseInfo,

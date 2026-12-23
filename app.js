@@ -107,9 +107,12 @@
   function persistWorkspace() {
     try {
       const safeProject = structuredClone(state.project);
-      // 避免超大內嵌縮圖超出 localStorage 空間限制
       if (safeProject.loadedFileMeta && safeProject.loadedFileMeta.previewDataUrl && safeProject.loadedFileMeta.previewDataUrl.length > 180000) {
         delete safeProject.loadedFileMeta.previewDataUrl;
+      }
+      // 大型 IFC 模型避免超出 localStorage 容量，僅儲存核心中繼與變更紀錄
+      if (safeProject.isWebIfcModel && Array.isArray(safeProject.elements) && safeProject.elements.length > 250) {
+        safeProject.elements = safeProject.elements.slice(0, 250);
       }
       const payload = {
         project: safeProject,
@@ -122,7 +125,12 @@
         pill.textContent = `已存檔 ${new Date().toLocaleTimeString("zh-Hant", { hour12: false })}`;
       }
     } catch {
-      // localStorage 空間不足時靜默處理
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          changeLogs: state.changeLogs,
+          actor: state.actor
+        }));
+      } catch {}
     }
   }
 
@@ -192,22 +200,22 @@
       state.visibleCategories[cb.dataset.category] = true;
     });
 
-    // 1. 3D 鏡頭對焦
+    // 1. 3D 鏡頭對焦（支援大型真實 Revit 基地尺寸）
     state.cam3d = {
       yaw: 0.68,
       pitch: 0.44,
-      dist: Math.max(14, Math.min(55, diag * 1.15)),
+      dist: Math.max(10, Math.min(240, diag * 1.15)),
       target: [cx, cy, cz]
     };
 
     // 2. 2D 平面圖置中縮放
     const rect2d = canvas2d.parentElement.getBoundingClientRect();
-    const scaleX = (rect2d.width || 420) / (spanX + 5);
-    const scaleZ = (rect2d.height || 300) / (spanZ + 5);
+    const scaleX = (rect2d.width || 420) / (spanX + Math.max(4, spanX * 0.15));
+    const scaleZ = (rect2d.height || 300) / (spanZ + Math.max(4, spanZ * 0.15));
     state.cam2d = {
       x: cx,
       z: cz,
-      scale: Math.max(8, Math.min(42, Math.min(scaleX, scaleZ)))
+      scale: Math.max(1.2, Math.min(48, Math.min(scaleX, scaleZ)))
     };
 
     // 3. VR 攝影機移至首層入口望向中心
@@ -254,11 +262,15 @@
     if (dirty) {
       dirty = false;
       const layout = state.layout;
+      const useWebIfc = Boolean(window.IfcWebEngine && window.IfcWebEngine.active);
       if (layout === "tri" || layout === "dual" || layout === "3d") {
-        const count = engine3d.render3D(state);
+        const count = useWebIfc
+          ? window.IfcWebEngine.render3D(canvas3d, state)
+          : engine3d.render3D(state);
         const modeMap = { shaded: "實體", xray: "透視", wireframe: "線框" };
+        const engineTag = useWebIfc ? "WebGL 1:1" : "標準";
         document.getElementById("hud3dInfo").textContent =
-          `視角: ${modeMap[state.renderMode]} | 樓層: ${state.activeLevel} | 顯示構件: ${count}`;
+          `引擎: ${engineTag} | 視角: ${modeMap[state.renderMode]} | 樓層: ${state.activeLevel} | 構件: ${count}`;
       }
       if (layout === "tri" || layout === "dual" || layout === "2d") {
         engine2d.render(state);
@@ -267,10 +279,14 @@
         document.getElementById("planLevelTitle").textContent =
           lvlInfo ? `${lvlInfo.code} ${lvlInfo.name}` : planLvl;
         document.getElementById("hud2dInfo").textContent =
-          `樓層: ${planLvl} | 縮放: ${Math.round((state.cam2d.scale / 13.5) * 100)}% | 點擊可傳送 VR 或選取構件`;
+          `樓層: ${planLvl} | 縮放: ${Math.round((state.cam2d.scale / 13.5) * 100)}% | ${useWebIfc ? "1:1 IFC 水平剖切" : "點擊可傳送 VR 或選取構件"}`;
       }
       if (layout === "tri" || layout === "vr") {
-        engine3d.renderVR(state);
+        if (useWebIfc) {
+          window.IfcWebEngine.renderVR(canvasVr, state);
+        } else {
+          engine3d.renderVR(state);
+        }
         const deg = Math.round(((state.vr.yaw * 180) / Math.PI) % 360);
         const normDeg = deg < 0 ? deg + 360 : deg;
         document.getElementById("hudVrInfo").textContent =
@@ -711,6 +727,7 @@
   document.getElementById("btnResetProjectData").addEventListener("click", () => {
     if (!confirm("確定要清除本機所有修改與業主變更紀錄，並恢復成初始示範模型嗎？")) return;
     localStorage.removeItem(STORAGE_KEY);
+    if (window.IfcWebEngine) window.IfcWebEngine.clearModel();
     state.project = structuredClone(window.DEFAULT_BIM_PROJECT);
     state.project.loadedFileMeta = {
       fileName: state.project.projectName,
@@ -878,6 +895,9 @@
 
     el.name = newName;
     el.material = newMaterial;
+    if (newColor !== (el.color || "").toLowerCase()) {
+      el._colorModified = true;
+    }
     el.color = newColor;
     el.box = [
       Number.isNaN(newX) ? oldX : newX,
@@ -953,17 +973,17 @@
   document.querySelectorAll(".quick-cam-bar .hud-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const p = btn.dataset.preset;
-      state.cam3d.target = [0, 4.5, 0];
-      if (p === "iso") { state.cam3d.yaw = 0.65; state.cam3d.pitch = 0.42; state.cam3d.dist = 27; }
-      if (p === "top") { state.cam3d.yaw = 0.0; state.cam3d.pitch = 1.48; state.cam3d.dist = 28; }
-      if (p === "front") { state.cam3d.yaw = 0.0; state.cam3d.pitch = 0.08; state.cam3d.dist = 26; }
-      if (p === "right") { state.cam3d.yaw = Math.PI / 2; state.cam3d.pitch = 0.08; state.cam3d.dist = 28; }
+      autoFitAllViewports();
+      if (p === "iso") { state.cam3d.yaw = 0.68; state.cam3d.pitch = 0.44; }
+      if (p === "top") { state.cam3d.yaw = 0.0; state.cam3d.pitch = 1.48; }
+      if (p === "front") { state.cam3d.yaw = 0.0; state.cam3d.pitch = 0.08; }
+      if (p === "right") { state.cam3d.yaw = Math.PI / 2; state.cam3d.pitch = 0.08; }
       requestRender();
     });
   });
 
   document.getElementById("btnReset3dCam").addEventListener("click", () => {
-    state.cam3d = { yaw: 0.65, pitch: 0.42, dist: 27, target: [0, 4.5, 0] };
+    autoFitAllViewports();
     const maxVal = parseFloat(sectionSlider.max);
     sectionSlider.value = String(maxVal);
     state.sectionCutY = maxVal;
@@ -1001,14 +1021,19 @@
     const moved = Math.hypot(e.clientX - drag3d.startX, e.clientY - drag3d.startY);
     if (moved < 4 && drag3d.btn === 0) {
       const rect = canvas3d.getBoundingClientRect();
-      const picked = engine3d.pickElementAt(e.clientX - rect.left, e.clientY - rect.top);
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const picked = (window.IfcWebEngine && window.IfcWebEngine.active)
+        ? window.IfcWebEngine.pickElement3D(px, py, canvas3d, state)
+        : engine3d.pickElementAt(px, py);
       selectElement(picked);
     }
     drag3d = null;
   });
   canvas3d.addEventListener("wheel", e => {
     e.preventDefault();
-    state.cam3d.dist = Math.max(6, Math.min(60, state.cam3d.dist + e.deltaY * 0.02));
+    const speed = Math.max(0.02, state.cam3d.dist * 0.0014);
+    state.cam3d.dist = Math.max(2, Math.min(280, state.cam3d.dist + e.deltaY * speed));
     requestRender();
   }, { passive: false });
 
@@ -1100,7 +1125,9 @@
         }
         requestRender();
       } else {
-        const picked = engine2d.pickElementAt(sx, sy);
+        const picked = (window.IfcWebEngine && window.IfcWebEngine.active)
+          ? window.IfcWebEngine.pickElement2D(sx, sy, canvas2d, state, engine2d.getPlanLevel(state))
+          : engine2d.pickElementAt(sx, sy);
         if (picked) {
           selectElement(picked);
         } else {
@@ -1119,7 +1146,7 @@
   canvas2d.addEventListener("wheel", e => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    state.cam2d.scale = Math.max(8, Math.min(70, state.cam2d.scale * factor));
+    state.cam2d.scale = Math.max(1.0, Math.min(80, state.cam2d.scale * factor));
     requestRender();
   }, { passive: false });
 
@@ -1383,7 +1410,9 @@
     importResultBox.innerHTML = `<div class="verify-banner verify-info">⏳ 正在掃描檔案二進位標頭與中繼資訊：<strong>${escapeHtml(file.name)}</strong> ...</div>`;
 
     try {
-      const result = await window.RevitFileParser.parseFile(file);
+      const result = await window.RevitFileParser.parseFile(file, (statusMsg) => {
+        importResultBox.innerHTML = `<div class="verify-banner verify-info">⏳ ${escapeHtml(statusMsg)}</div>`;
+      });
       pendingImport = result;
 
       if (result.kind === "revit-binary") {
@@ -1423,15 +1452,41 @@
           </div>
         `;
         btnConfirmImport.hidden = false;
+      } else if (result.kind === "ifc-web") {
+        const ifc = result.ifc;
+        const typeSummary = Object.entries(ifc.countsByType)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join("、") || "已解析真實網格";
+        const [bx, by, bz] = ifc.bounds.size;
+        importResultBox.innerHTML = `
+          <div class="verify-banner verify-ok">
+            ✅ <strong>已透過 Three.js + web-ifc 完成 1:1 真實 IFC 幾何解析（${escapeHtml(ifc.schema)}）</strong><br/>
+            共擷取 <strong>${ifc.project.elements.length}</strong> 個真實建築構件、<strong>${ifc.totalTriangles.toLocaleString()}</strong> 個三角面與 ${ifc.project.levels.length} 個樓層，3D / 2D 水平剖切 / VR 將 1:1 還原 Revit 原貌！
+          </div>
+          <div class="meta-grid" style="margin-bottom:0;">
+            <div class="meta-k">檔案名稱</div><div class="meta-v"><strong>${escapeHtml(result.fileName)}</strong></div>
+            <div class="meta-k">渲染引擎</div><div class="meta-v">Three.js WebGL + web-ifc WASM (1:1 真實網格)</div>
+            <div class="meta-k">IFC 架構</div><div class="meta-v">${escapeHtml(ifc.schema)}</div>
+            <div class="meta-k">建築真實尺寸</div><div class="meta-v">寬 ${bx.toFixed(1)}m × 深 ${bz.toFixed(1)}m × 高 ${by.toFixed(1)}m</div>
+            <div class="meta-k">檔案大小</div><div class="meta-v">${escapeHtml(result.sizeLabel)}</div>
+            <div class="meta-k">主要構件分布</div><div class="meta-v">${escapeHtml(typeSummary)}</div>
+          </div>
+        `;
+        btnConfirmImport.hidden = false;
       } else if (result.kind === "ifc") {
         const ifc = result.ifc;
         const typeSummary = Object.entries(ifc.countsByType)
           .map(([k, v]) => `${k}: ${v}`)
           .join("、") || "僅含基礎樓層";
+        const fallbackNote = ifc.fallbackReason
+          ? `<div class="verify-banner verify-warn" style="margin-top:8px;margin-bottom:0;">⚠️ 未偵測到可渲染的 3D IFC 幾何實體（原因：${escapeHtml(ifc.fallbackReason)}），因此以輕量文字清單模式載入。請確認於 Revit 匯出 IFC 時有勾選輸出 3D 幾何實體。</div>`
+          : "";
         importResultBox.innerHTML = `
-          <div class="verify-banner verify-ok">
-            ✅ <strong>已識別並解析 OpenBIM IFC 檔案（${escapeHtml(ifc.schema)}）</strong><br/>
-            成功解析出 ${ifc.project.levels.length} 個樓層、共偵測 ${ifc.totalDetected} 個實體構件（載入 ${ifc.project.elements.length} 個至 3D/2D/VR 工作區）。
+          <div class="verify-banner verify-info">
+            ℹ️ <strong>已識別 IFC 文字結構（${escapeHtml(ifc.schema)}，輕量模式）</strong><br/>
+            解析出 ${ifc.project.levels.length} 個樓層、共 ${ifc.totalDetected} 個構件名稱。
           </div>
           <div class="meta-grid" style="margin-bottom:0;">
             <div class="meta-k">檔案名稱</div><div class="meta-v"><strong>${escapeHtml(result.fileName)}</strong></div>
@@ -1440,6 +1495,7 @@
             <div class="meta-k">檔案大小</div><div class="meta-v">${escapeHtml(result.sizeLabel)}</div>
             <div class="meta-k">偵測構件分布</div><div class="meta-v">${escapeHtml(typeSummary)}</div>
           </div>
+          ${fallbackNote}
         `;
         btnConfirmImport.hidden = false;
       } else if (result.kind === "json") {
@@ -1471,6 +1527,7 @@
     const importedAt = new Date().toLocaleString("zh-Hant", { hour12: false });
 
     if (pendingImport.kind === "revit-binary") {
+      if (window.IfcWebEngine) window.IfcWebEngine.clearModel();
       const m = pendingImport.meta;
       const rebuildTri = document.getElementById("chkRebuildTriView")?.checked !== false;
       if (rebuildTri && pendingImport.project) {
@@ -1514,7 +1571,44 @@
       });
       showToast(`✅ 三視圖已更新：${pendingImport.fileName}（${state.project.levels.length} 層・${state.project.elements.length} 構件）`);
       logSync(`已識別並匯入 Revit 檔案：${pendingImport.fileName} (${m.revitVersion})，三視圖已同步更新`);
+    } else if (pendingImport.kind === "ifc-web") {
+      const ifc = pendingImport.ifc;
+      window.IfcWebEngine.activatePreparedModel(ifc);
+      state.project = ifc.project;
+      state.project.loadedFileMeta = {
+        fileName: pendingImport.fileName,
+        fileTypeLabel: `OpenBIM IFC 1:1 幾何 (${ifc.schema})`,
+        revitVersion: `OpenBIM ${ifc.schema}`,
+        verified: true,
+        sizeLabel: pendingImport.sizeLabel,
+        sha256: `${ifc.totalTriangles.toLocaleString()} TRIS`,
+        importedAt
+      };
+      state.activeLevel = "ALL";
+      state.vr.level = state.project.levels[0]?.code || "1F";
+      state.selectedId = null;
+      updateProjectHeader();
+      renderLevels();
+      renderWaypoints();
+      renderIssues();
+      selectElement(null);
+      autoFitAllViewports();
+      recordChange({
+        category: "import",
+        action: "import",
+        title: `1:1 匯入真實 IFC 模型：${pendingImport.fileName}`,
+        targetId: `${ifc.project.elements.length} 構件`,
+        level: "ALL",
+        diffs: [
+          { field: "載入專案檔", before: prevName, after: pendingImport.fileName },
+          { field: "真實 3D 幾何", before: "", after: `${ifc.project.levels.length} 樓層 / ${ifc.project.elements.length} 構件 / ${ifc.totalTriangles.toLocaleString()} 三角面` }
+        ],
+        note: `使用 Three.js + web-ifc 1:1 還原（${ifc.schema}）`
+      });
+      showToast(`✅ 1:1 真實 IFC 已載入：${pendingImport.fileName}（${ifc.project.elements.length} 構件・${ifc.totalTriangles.toLocaleString()} 三角面）`);
+      logSync(`透過 Three.js + web-ifc 成功載入真實 IFC 模型：${pendingImport.fileName}`);
     } else if (pendingImport.kind === "ifc") {
+      if (window.IfcWebEngine) window.IfcWebEngine.clearModel();
       const ifc = pendingImport.ifc;
       state.project = ifc.project;
       state.project.loadedFileMeta = {
@@ -1550,6 +1644,7 @@
       showToast(`✅ 三視圖已更新：${pendingImport.fileName}（${ifc.project.levels.length} 層・${ifc.project.elements.length} 構件）`);
       logSync(`成功解析並匯入 IFC 模型：${pendingImport.fileName} (${ifc.project.elements.length} 個構件)`);
     } else if (pendingImport.kind === "json") {
+      if (window.IfcWebEngine) window.IfcWebEngine.clearModel();
       const diff = pendingImport.diffSummary || computeJsonDiffSummary(state.project.elements, pendingImport.project.elements);
       state.project = pendingImport.project;
       if (!Array.isArray(state.project.levels) || !state.project.levels.length) {
