@@ -468,6 +468,16 @@
     const projMatch = text.match(/IFCPROJECT\s*\([^,]+,[^,]+,\s*'([^']*)'/i);
     const projectTitle = (projMatch && projMatch[1]) ? decodeIfcString(projMatch[1]) : fileName;
 
+    // 偵測 IFC 長度單位（台灣 Revit 常見 .CENTI. 公分或 .MILLI. 公釐）
+    let unitScale = 1.0;
+    const siUnitMatch = text.match(/IFCSIUNIT\s*\(\s*\*\s*,\s*\.LENGTHUNIT\.\s*,\s*(?:\.([A-Z]+)\.|\$)\s*,\s*\.METRE\./i);
+    if (siUnitMatch && siUnitMatch[1]) {
+      const p = siUnitMatch[1].toUpperCase();
+      if (p === "MILLI") unitScale = 0.001;
+      else if (p === "CENTI") unitScale = 0.01;
+      else if (p === "DECI") unitScale = 0.1;
+    }
+
     // 擷取樓層 IFCBUILDINGSTOREY（同時支援名稱為字串或 $）
     const storeyRegex = /#(\d+)\s*=\s*IFCBUILDINGSTOREY\s*\(\s*'([^']*)'\s*,\s*[^,]*,\s*(?:'([^']*)'|\$)([^;]*?)\)/gi;
     const levels = [];
@@ -476,13 +486,12 @@
     while ((sm = storeyRegex.exec(text)) !== null) {
       idx++;
       const rawName = decodeIfcString(sm[3] || "") || `${idx}F`;
-      // 嘗試擷取結尾的數值高程（如 mm 轉 m）
       const tailNums = (sm[4] || "").match(/[-+]?\d+(?:\.\d+)?/g);
       let elev = (idx - 1) * 3.8;
       if (tailNums && tailNums.length > 0) {
         const lastNum = parseFloat(tailNums[tailNums.length - 1]);
         if (Number.isFinite(lastNum) && Math.abs(lastNum) < 1000000) {
-          elev = Math.abs(lastNum) > 100 ? lastNum / 1000 : lastNum;
+          elev = lastNum * unitScale;
         }
       }
       levels.push({

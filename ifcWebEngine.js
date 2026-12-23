@@ -112,6 +112,7 @@ class IfcWebEngine {
     this.elementGroups = new Map(); // el.id -> { group, meshes, origBox, category, level }
     this.allPickableMeshes = [];
     this.modelBounds = null;
+    this.lastSyncSig = "";
   }
 
   async ensureIfcApi() {
@@ -162,7 +163,28 @@ class IfcWebEngine {
     try {
       const schema = ifcApi.GetModelSchema(modelID) || "IFC4";
 
-      // 1. 讀取真實樓層 IFCBUILDINGSTOREY
+      // 0. 偵測 IFC 原始長度單位（台灣 Revit 常見公分 .CENTI. 或公釐 .MILLI.）
+      let lengthUnitScale = 1.0;
+      try {
+        const unitIDs = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSIUNIT);
+        for (let i = 0; i < unitIDs.size(); i++) {
+          const u = ifcApi.GetLine(modelID, unitIDs.get(i));
+          const unitType = String(u?.UnitType?.value || "").toUpperCase();
+          const nameVal = String(u?.Name?.value || "").toUpperCase();
+          if (unitType === "LENGTHUNIT" && nameVal === "METRE") {
+            const prefix = String(u?.Prefix?.value || "").toUpperCase();
+            if (prefix === "MILLI") lengthUnitScale = 0.001;
+            else if (prefix === "CENTI") lengthUnitScale = 0.01;
+            else if (prefix === "DECI") lengthUnitScale = 0.1;
+            else lengthUnitScale = 1.0;
+            break;
+          }
+        }
+      } catch {
+        // 保留預設 1.0
+      }
+
+      // 1. 讀取真實樓層 IFCBUILDINGSTOREY（精準換算為公尺）
       const storeyMetaMap = new Map(); // storeyExpressID -> storey obj
       const storeyList = [];
       try {
@@ -171,8 +193,7 @@ class IfcWebEngine {
           const sid = storeyIDs.get(i);
           const line = ifcApi.GetLine(modelID, sid);
           const rawName = decodeIfcStepString(line?.Name?.value || line?.LongName?.value || "") || `樓層 ${i + 1}`;
-          let elev = typeof line?.Elevation?.value === "number" ? line.Elevation.value : 0;
-          if (Math.abs(elev) > 200) elev = elev / 1000; // mm -> m 防呆
+          let elev = typeof line?.Elevation?.value === "number" ? line.Elevation.value * lengthUnitScale : 0;
           const sObj = { expressID: sid, rawName, elevation: elev };
           storeyList.push(sObj);
           storeyMetaMap.set(sid, sObj);
@@ -250,14 +271,14 @@ class IfcWebEngine {
         }
 
         if (IGNORED_IFC_TYPES.has(typeName)) {
-          flatMesh.delete();
+          if (typeof flatMesh.delete === "function") flatMesh.delete();
           return;
         }
 
         const placedGeoms = flatMesh.geometries;
         const size = placedGeoms.size();
         if (size === 0) {
-          flatMesh.delete();
+          if (typeof flatMesh.delete === "function") flatMesh.delete();
           return;
         }
 
@@ -273,7 +294,7 @@ class IfcWebEngine {
           const iSize = geom.GetIndexDataSize();
 
           if (vSize === 0 || iSize === 0) {
-            geom.delete();
+            if (typeof geom.delete === "function") geom.delete();
             continue;
           }
 
@@ -326,10 +347,10 @@ class IfcWebEngine {
             opacity: a
           });
 
-          geom.delete();
+          if (typeof geom.delete === "function") geom.delete();
         }
 
-        flatMesh.delete();
+        if (typeof flatMesh.delete === "function") flatMesh.delete();
         if (!meshRecords.length || elemBox.isEmpty()) return;
 
         // 讀取構件名稱與屬性
@@ -601,11 +622,22 @@ class IfcWebEngine {
     this.scene.add(this.gridHelper);
 
     this.modelBounds = bounds;
+    this.lastSyncSig = "";
     this.active = true;
   }
 
-  // 同步所有 IFC 構件的可見度、顏色修改、位置/尺寸修改、選取高亮與渲染模式
+  invalidateScene() {
+    this.lastSyncSig = "";
+  }
+
+  // 同步所有 IFC 構件的可見度、顏色修改、位置/尺寸修改、選取高亮與渲染模式（含快取避免旋轉時重複遍歷）
   syncSceneWithState(state, { filterLevel, renderMode, clippingPlanes }) {
+    const clipKey = clippingPlanes.map(p => p.constant.toFixed(2)).join(",");
+    const catKey = Object.entries(state.visibleCategories).map(([k, v]) => `${k}:${v ? 1 : 0}`).join(",");
+    const sig = `${filterLevel ? 1 : 0}|${state.activeLevel}|${renderMode}|${state.selectedId || ""}|${catKey}|${clipKey}|${state.sceneRevision || 0}`;
+    if (sig === this.lastSyncSig) return;
+    this.lastSyncSig = sig;
+
     const elMap = new Map((state.project.elements || []).map(e => [e.id, e]));
     const selectedId = state.selectedId;
 
@@ -670,6 +702,7 @@ class IfcWebEngine {
             mat.opacity = baseOp;
           }
         }
+        mat.needsUpdate = false;
       }
     }
   }

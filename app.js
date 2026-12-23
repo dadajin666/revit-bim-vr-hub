@@ -81,7 +81,8 @@
       eyeHeight: 1.65
     },
     vrMode: "mono", // mono | stereo
-    ws: null
+    ws: null,
+    sceneRevision: 0
   };
 
   let pendingImport = null;
@@ -218,19 +219,19 @@
       scale: Math.max(1.2, Math.min(48, Math.min(scaleX, scaleZ)))
     };
 
-    // 3. VR 攝影機移至首層入口望向中心
+    // 3. VR 攝影機置於建築正面開闊入口外望向建築中心（避免貼牆造成一片灰）
     const firstLevel = state.project.levels[0]?.code || "1F";
-    const vrX = cx - spanX * 0.12;
-    const vrZ = maxZ - Math.min(2.0, spanZ * 0.18);
+    const vrX = cx - spanX * 0.08;
+    const vrZ = maxZ + Math.min(8.0, Math.max(3.8, spanZ * 0.25));
     state.vr.level = firstLevel;
     state.vr.x = Number(vrX.toFixed(2));
     state.vr.z = Number(vrZ.toFixed(2));
     state.vr.yaw = Math.atan2(cx - vrX, -(cz - vrZ));
-    state.vr.pitch = -0.02;
+    state.vr.pitch = 0.04;
 
     // 立即重繪三個視圖
-    dirty = true;
-    requestRender();
+    state.sceneRevision++;
+    requestRender("all");
   }
 
   updateProjectHeader();
@@ -252,18 +253,28 @@
     }
   }
 
-  // ================= RENDER LOOP =================
-  let dirty = true;
-  function requestRender() {
-    dirty = true;
+  // ================= RENDER LOOP (分視圖獨立髒標記，提升大型 IFC 操作流暢度) =================
+  let dirty3d = true;
+  let dirty2d = true;
+  let dirtyVr = true;
+  function requestRender(target = "all") {
+    if (target === "3d") dirty3d = true;
+    else if (target === "2d") dirty2d = true;
+    else if (target === "vr") dirtyVr = true;
+    else {
+      dirty3d = true;
+      dirty2d = true;
+      dirtyVr = true;
+    }
   }
 
   function tick() {
-    if (dirty) {
-      dirty = false;
+    if (dirty3d || dirty2d || dirtyVr) {
       const layout = state.layout;
       const useWebIfc = Boolean(window.IfcWebEngine && window.IfcWebEngine.active);
-      if (layout === "tri" || layout === "dual" || layout === "3d") {
+
+      if (dirty3d && (layout === "tri" || layout === "dual" || layout === "3d")) {
+        dirty3d = false;
         const count = useWebIfc
           ? window.IfcWebEngine.render3D(canvas3d, state)
           : engine3d.render3D(state);
@@ -271,17 +282,25 @@
         const engineTag = useWebIfc ? "WebGL 1:1" : "標準";
         document.getElementById("hud3dInfo").textContent =
           `引擎: ${engineTag} | 視角: ${modeMap[state.renderMode]} | 樓層: ${state.activeLevel} | 構件: ${count}`;
+      } else {
+        dirty3d = false;
       }
-      if (layout === "tri" || layout === "dual" || layout === "2d") {
+
+      if (dirty2d && (layout === "tri" || layout === "dual" || layout === "2d")) {
+        dirty2d = false;
         engine2d.render(state);
         const planLvl = engine2d.getPlanLevel(state);
         const lvlInfo = state.project.levels.find(l => l.code === planLvl);
         document.getElementById("planLevelTitle").textContent =
           lvlInfo ? `${lvlInfo.code} ${lvlInfo.name}` : planLvl;
         document.getElementById("hud2dInfo").textContent =
-          `樓層: ${planLvl} | 縮放: ${Math.round((state.cam2d.scale / 13.5) * 100)}% | ${useWebIfc ? "1:1 IFC 水平剖切" : "點擊可傳送 VR 或選取構件"}`;
+          `樓層: ${planLvl} | 縮放: ${Math.round((state.cam2d.scale / 13.5) * 100)}% | ${useWebIfc ? "1:1 IFC 剖切（點擊傳送VR）" : "點擊可傳送 VR 或選取構件"}`;
+      } else {
+        dirty2d = false;
       }
-      if (layout === "tri" || layout === "vr") {
+
+      if (dirtyVr && (layout === "tri" || layout === "vr")) {
+        dirtyVr = false;
         if (useWebIfc) {
           window.IfcWebEngine.renderVR(canvasVr, state);
         } else {
@@ -291,6 +310,8 @@
         const normDeg = deg < 0 ? deg + 360 : deg;
         document.getElementById("hudVrInfo").textContent =
           `位置: X ${state.vr.x.toFixed(1)}m, Z ${state.vr.z.toFixed(1)}m | 樓層: ${state.vr.level} | 方位: ${normDeg}°`;
+      } else {
+        dirtyVr = false;
       }
     }
     requestAnimationFrame(tick);
@@ -497,6 +518,7 @@
         return;
       }
       state.project.elements[idx] = snap;
+      state.sceneRevision++;
       chg.reverted = true;
       recordChange({
         category: "element",
@@ -514,6 +536,7 @@
       if (!exists) {
         state.project.elements.push(snap);
       }
+      state.sceneRevision++;
       chg.reverted = true;
       recordChange({
         category: "element",
@@ -815,8 +838,12 @@
     ).join("");
 
     populateEditForm(el);
+    // 在全棟視角點選 3D 構件時，同步讓 2D 平面圖切換至該構件樓層
+    if (state.activeLevel === "ALL" && el.level) {
+      state.vr.level = el.level;
+    }
     activateRightTab("properties");
-    requestRender();
+    requestRender("all");
     broadcastSync("elementSelected", { id: el.id, name: el.name });
     logSync(`選取構件 ${el.id} (${el.name})`);
   }
@@ -909,6 +936,7 @@
     ];
     el.area = `${(el.box[3] * el.box[5]).toFixed(1)} m²`;
     el.volume = `${(el.box[3] * el.box[4] * el.box[5]).toFixed(2)} m³`;
+    state.sceneRevision++;
 
     recordChange({
       category: "element",
@@ -935,6 +963,7 @@
 
     const snap = structuredClone(target);
     state.project.elements.splice(idx, 1);
+    state.sceneRevision++;
     recordChange({
       category: "element",
       action: "delete",
@@ -1011,10 +1040,10 @@
       state.cam3d.target[2] -= dx * panSpeed * rightZ;
       state.cam3d.target[1] += dy * panSpeed;
     } else {
-      state.cam3d.yaw -= dx * 0.008;
-      state.cam3d.pitch = Math.max(-0.2, Math.min(1.5, state.cam3d.pitch + dy * 0.008));
+      state.cam3d.yaw -= dx * 0.007;
+      state.cam3d.pitch = Math.max(-0.2, Math.min(1.5, state.cam3d.pitch + dy * 0.007));
     }
-    requestRender();
+    requestRender("3d");
   });
   window.addEventListener("mouseup", e => {
     if (!drag3d) return;
@@ -1032,9 +1061,9 @@
   });
   canvas3d.addEventListener("wheel", e => {
     e.preventDefault();
-    const speed = Math.max(0.02, state.cam3d.dist * 0.0014);
-    state.cam3d.dist = Math.max(2, Math.min(280, state.cam3d.dist + e.deltaY * speed));
-    requestRender();
+    const clamped = Math.max(-140, Math.min(140, e.deltaY));
+    state.cam3d.dist = Math.max(2, Math.min(280, state.cam3d.dist * Math.pow(1.001, clamped)));
+    requestRender("3d");
   }, { passive: false });
 
   // ================= 2D FLOOR PLAN INTERACTIONS =================
@@ -1064,10 +1093,25 @@
   document.getElementById("btn2dGrid").classList.add("active");
 
   function fit2dCam() {
+    const els = state.project.elements || [];
     const rect = canvas2d.parentElement.getBoundingClientRect();
-    const fitScale = Math.max(9, Math.min(36, Math.min((rect.width || 400) / 27, (rect.height || 300) / 20)));
-    state.cam2d = { x: -0.4, z: -0.4, scale: fitScale };
-    requestRender();
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const el of els) {
+      if (!Array.isArray(el.box) || el.box.length < 6) continue;
+      minX = Math.min(minX, el.box[0]);
+      maxX = Math.max(maxX, el.box[0] + el.box[3]);
+      minZ = Math.min(minZ, el.box[2]);
+      maxZ = Math.max(maxZ, el.box[2] + el.box[5]);
+    }
+    if (!Number.isFinite(minX)) {
+      state.cam2d = { x: 0, z: 0, scale: 13.5 };
+    } else {
+      const spanX = Math.max(6, maxX - minX);
+      const spanZ = Math.max(6, maxZ - minZ);
+      const fitScale = Math.max(1.2, Math.min(48, Math.min((rect.width || 420) / (spanX * 1.18 + 3), (rect.height || 300) / (spanZ * 1.18 + 3))));
+      state.cam2d = { x: (minX + maxX) * 0.5, z: (minZ + maxZ) * 0.5, scale: fitScale };
+    }
+    requestRender("2d");
   }
   setTimeout(fit2dCam, 40);
 
@@ -1093,7 +1137,7 @@
       state.cam2d.z -= (sy - drag2d.lastY) / state.cam2d.scale;
       drag2d.lastX = sx;
       drag2d.lastY = sy;
-      requestRender();
+      requestRender("2d");
     } else if (drag2d.btn === 0 && state.tool2d === "teleport") {
       const distPx = Math.hypot(sx - drag2d.startX, sy - drag2d.startY);
       if (distPx > 6) {
@@ -1103,7 +1147,8 @@
         state.vr.x = drag2d.wx;
         state.vr.z = drag2d.wz;
         state.vr.yaw = Math.atan2(tx - drag2d.wx, -(tz - drag2d.wz));
-        requestRender();
+        requestRender("2d");
+        requestRender("vr");
       }
     }
   });
@@ -1145,9 +1190,9 @@
 
   canvas2d.addEventListener("wheel", e => {
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
     state.cam2d.scale = Math.max(1.0, Math.min(80, state.cam2d.scale * factor));
-    requestRender();
+    requestRender("2d");
   }, { passive: false });
 
   // ================= VR INTERACTIONS =================
@@ -1156,13 +1201,13 @@
       document.querySelectorAll("#vrModeGroup .seg-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       state.vrMode = btn.dataset.vrmode;
-      requestRender();
+      requestRender("vr");
     });
   });
 
   document.getElementById("vrEyeHeight").addEventListener("change", e => {
     state.vr.eyeHeight = parseFloat(e.target.value);
-    requestRender();
+    requestRender("vr");
   });
 
   let dragVr = null;
@@ -1177,12 +1222,13 @@
     dragVr.y = e.clientY;
     state.vr.yaw += dx * 0.006;
     state.vr.pitch = Math.max(-0.8, Math.min(0.8, state.vr.pitch - dy * 0.005));
-    requestRender();
+    requestRender("vr");
+    requestRender("2d");
   });
   window.addEventListener("mouseup", () => { dragVr = null; });
 
   function moveVr(action) {
-    const step = 0.45;
+    const step = 0.6;
     const turn = 0.14;
     if (action === "forward") {
       state.vr.x += Math.sin(state.vr.yaw) * step;
@@ -1201,7 +1247,8 @@
     } else if (action === "turnRight") {
       state.vr.yaw += turn;
     }
-    requestRender();
+    requestRender("vr");
+    requestRender("2d");
   }
 
   let dpadTimer = null;
