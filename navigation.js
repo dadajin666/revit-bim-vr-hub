@@ -63,7 +63,8 @@ window.startHub = function (api) {
   let role = 0, page = "", timer;
   const navHistory = [];
   let heroStage = null;
-  let savedHeroState = { mode: "build", playing: true, progress: 0.08 };
+  let savedHeroState = { mode: "vr", playing: true, progress: 0.08 };
+  let activeCarouselIdx = 0;
   let entryDropdownOpen = false;
   let hubDropdownOpen = false;
   let activeLightboxIdx = -1;
@@ -338,7 +339,7 @@ window.startHub = function (api) {
           <div class="p-hero-main">
             <div class="p-hero-copy">
               <h1>${esc(displayTitle)}</h1>
-              <p class="p-hero-sub" id="pHeroStageDesc">${esc(t("stage_foundation_label"))} · ${esc(t("stage_foundation_desc"))}</p>
+              <p class="p-hero-sub" id="pHeroStageDesc">${esc(t("heroVrStatus"))}</p>
               <div class="p-hero-actions">
                 <button type="button" class="p-btn-solid" id="pScrollToRoles">${esc(t("heroCtaPrimary"))}</button>
                 <button type="button" class="p-btn-glass" id="pQuickModel">${esc(t("heroCtaSecondary"))}</button>
@@ -348,7 +349,11 @@ window.startHub = function (api) {
 
           <div class="p-stage-controls">
             <div class="p-anim-tabs" role="group" aria-label="Architectural Animation Modes">
-              <button type="button" class="p-anim-pill" data-anim="build" aria-pressed="true">
+              <button type="button" class="p-anim-pill" data-anim="vr" aria-pressed="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="7" width="20" height="11" rx="3"/><path d="M9 18l2-3h2l2 3"/><circle cx="8" cy="12.5" r="1.5"/><circle cx="16" cy="12.5" r="1.5"/></svg>
+                <span>${esc(t("animVr"))}</span>
+              </button>
+              <button type="button" class="p-anim-pill" data-anim="build" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 21h18M6 21V9l6-4 6 4v12M10 21v-5h4v5"/></svg>
                 <span>${esc(t("animBuild"))}</span>
               </button>
@@ -362,12 +367,12 @@ window.startHub = function (api) {
               </button>
             </div>
 
-            <div class="p-stage-phases" id="pPhaseStrip" aria-label="Construction Sequence Phases">
+            <div class="p-stage-phases" id="pPhaseStrip" aria-label="Construction Sequence Phases" hidden>
               ${stageList.map((st, idx) => `<button type="button" class="p-phase-step${idx === 0 ? " active" : ""}" data-phase="${idx}">${esc(t(`stage_${st.key}_label`))}</button>`).join("")}
             </div>
 
             <div class="p-playback-wrap">
-              <span class="p-pct-label" id="pBuildPct">0%</span>
+              <span class="p-pct-label" id="pBuildPct">${esc(t("pctVr"))}</span>
               <button type="button" class="p-circle-btn" id="pPlayPauseBtn" aria-label="${esc(t("playPauseTitle"))}" title="${esc(t("playPauseTitle"))}">
                 <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
               </button>
@@ -421,31 +426,52 @@ window.startHub = function (api) {
         </div>
         <div class="p-roles-grid-band">
           <div class="p-roles-inner">
-            <div class="p-role-grid">
-              ${roleCards.map(rc => `
-                <button type="button" class="p-role-card" data-enter-role="${rc.idx}">
-                  <div class="p-role-visual">
-                    <img src="${esc(rc.img)}" alt="${esc(rc.title)}" loading="lazy" />
-                  </div>
-                  <div class="p-role-scrim"></div>
-                  <div class="p-role-top">
-                    <span class="p-role-en">${esc(rc.sub)}</span>
-                    <span class="p-role-entry-tag">${esc(rc.entryHint)}</span>
-                  </div>
-                  <div class="p-role-bottom">
-                    <div class="p-role-info">
+            <div class="p-carousel-stage" id="pRoleCarousel" aria-roledescription="carousel" aria-label="Stakeholder 3D Spatial Selector">
+              <button type="button" class="p-car-arrow p-car-prev" id="pRolePrev" aria-label="${esc(t("roleRotatePrev"))}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+              </button>
+
+              <div class="p-car-track" id="pRoleTrack">
+                ${roleCards.map(rc => `
+                  <article class="p-car-card" data-car-idx="${rc.idx}">
+                    <div class="p-car-media">
+                      <img src="${esc(rc.img)}" alt="${esc(rc.title)}" loading="lazy" draggable="false" />
+                    </div>
+                    <div class="p-car-top">
+                      <span class="p-car-pill">${esc(rc.sub)}</span>
+                      <span class="p-car-hint-pill">${esc(rc.entryHint)}</span>
+                    </div>
+                    <div class="p-car-glass">
                       <div class="p-role-tags">
                         ${(Array.isArray(rc.tags) ? rc.tags : []).map(tag => `<span class="p-role-tag">${esc(tag)}</span>`).join("")}
                       </div>
-                      <h3>${esc(rc.title)}</h3>
+                      <div class="p-car-title-row">
+                        <h3>${esc(rc.title)}</h3>
+                        <button type="button" class="p-car-enter-btn" data-enter-role="${rc.idx}">
+                          <span>${esc(t("roleEnterCta"))}</span>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                        </button>
+                      </div>
                       <p>${esc(rc.desc)}</p>
                     </div>
-                    <span class="p-role-arrow" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
-                    </span>
-                  </div>
-                </button>
-              `).join("")}
+                  </article>
+                `).join("")}
+              </div>
+
+              <button type="button" class="p-car-arrow p-car-next" id="pRoleNext" aria-label="${esc(t("roleRotateNext"))}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 6 6 6-6 6"/></svg>
+              </button>
+            </div>
+
+            <div class="p-car-dock">
+              <div class="p-car-pills" role="tablist" aria-label="Select Stakeholder Card">
+                ${roleCards.map(rc => `
+                  <button type="button" class="p-car-dot-btn${rc.idx === activeCarouselIdx ? " active" : ""}" data-car-pick="${rc.idx}" role="tab" aria-selected="${rc.idx === activeCarouselIdx}">
+                    ${esc(rc.title)}
+                  </button>
+                `).join("")}
+              </div>
+              <p class="p-car-helper">${esc(t("roleRotateHint"))}</p>
             </div>
           </div>
         </div>
@@ -505,6 +531,10 @@ window.startHub = function (api) {
             <div class="p-dd-col">
               <h3>${esc(t("ddColCinema"))}</h3>
               <div class="p-dd-list">
+                <button type="button" class="p-dd-item" data-dd-anim="vr">
+                  <div><strong>${esc(t("animVr"))}</strong><span>${esc(t("animVrDesc"))}</span></div>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="7,5 19,12 7,19"/></svg>
+                </button>
                 <button type="button" class="p-dd-item" data-dd-anim="build">
                   <div><strong>${esc(t("animBuild"))}</strong><span>${esc(t("animBuildDesc"))}</span></div>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="7,5 19,12 7,19"/></svg>
@@ -582,7 +612,11 @@ window.startHub = function (api) {
 
     if (window.ConstructionStage && stageCanvas) {
       heroStage = new window.ConstructionStage(stageCanvas, project, st => {
-        if (st.mode === "build") {
+        if (st.mode === "vr") {
+          descEl.textContent = t("heroVrStatus");
+          pctEl.textContent = t("pctVr");
+          phaseStrip.hidden = true;
+        } else if (st.mode === "build") {
           descEl.textContent = `${st.stage.label} · ${st.stage.desc}`;
           pctEl.textContent = `${Math.min(100, st.percent)}%`;
           phaseStrip.hidden = false;
@@ -628,8 +662,69 @@ window.startHub = function (api) {
     $("pHeroImport").onclick = () => api.openImportModal();
     $("pBandImportBtn").onclick = () => api.openImportModal();
 
-    entry.querySelectorAll("[data-enter-role]").forEach(card => {
-      card.onclick = () => enterAsRole(Number(card.dataset.enterRole));
+    // 3D Spatial Rotating Role Carousel (visionOS Coverflow)
+    const carCards = Array.from(entry.querySelectorAll(".p-car-card"));
+    const carDots = Array.from(entry.querySelectorAll("[data-car-pick]"));
+    const totalRoles = carCards.length;
+
+    function updateCarousel(nextIdx) {
+      activeCarouselIdx = ((nextIdx % totalRoles) + totalRoles) % totalRoles;
+      carCards.forEach((card, i) => {
+        let rel = i - activeCarouselIdx;
+        if (rel > totalRoles / 2) rel -= totalRoles;
+        if (rel < -totalRoles / 2) rel += totalRoles;
+        const pos = rel === 0 ? "center" : rel === -1 ? "left" : rel === 1 ? "right" : "back";
+        card.dataset.pos = pos;
+        card.setAttribute("aria-hidden", String(pos === "back"));
+      });
+      carDots.forEach(dot => {
+        const active = Number(dot.dataset.carPick) === activeCarouselIdx;
+        dot.classList.toggle("active", active);
+        dot.setAttribute("aria-selected", String(active));
+      });
+    }
+    updateCarousel(activeCarouselIdx);
+
+    $("pRolePrev").onclick = () => updateCarousel(activeCarouselIdx - 1);
+    $("pRoleNext").onclick = () => updateCarousel(activeCarouselIdx + 1);
+    carDots.forEach(dot => {
+      dot.onclick = () => updateCarousel(Number(dot.dataset.carPick));
+    });
+
+    carCards.forEach(card => {
+      card.onclick = e => {
+        const enterBtn = e.target.closest("[data-enter-role]");
+        if (enterBtn) return; // 由下方統一綁定處理（並讓 matopt.js 驗證閘門順利攔截）
+        const idx = Number(card.dataset.carIdx);
+        if (idx !== activeCarouselIdx) {
+          updateCarousel(idx);
+        } else {
+          // 點擊已居中的主卡，等同點擊其進入按鈕
+          const btn = card.querySelector("[data-enter-role]");
+          if (btn) btn.click();
+        }
+      };
+    });
+
+    // 支援滑鼠與觸控水平拖曳旋轉角色卡片
+    const roleTrack = $("pRoleTrack");
+    let dragStartX = null;
+    roleTrack.addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      dragStartX = e.clientX;
+    });
+    roleTrack.addEventListener("pointerup", e => {
+      if (dragStartX === null) return;
+      const dx = e.clientX - dragStartX;
+      dragStartX = null;
+      if (Math.abs(dx) > 42) {
+        updateCarousel(activeCarouselIdx + (dx < 0 ? 1 : -1));
+      }
+    });
+    roleTrack.addEventListener("pointercancel", () => { dragStartX = null; });
+
+    entry.querySelectorAll("[data-enter-role]").forEach(btn => {
+      btn.onclick = () => enterAsRole(Number(btn.dataset.enterRole));
     });
 
     const ddBackdrop = $("pCenterDropdownBackdrop");

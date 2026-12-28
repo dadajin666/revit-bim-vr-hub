@@ -481,6 +481,7 @@
       .mo-fab:hover{background:#ffffff;color:#0a0b0e;border-color:#0a0b0e;transform:translateY(-2px)}
       .mo-fab svg{width:16px;height:16px;flex:none}
       .mo-fab-dot{width:8px;height:8px;border-radius:50%;background:#10b981;flex:none}
+      #entry:not([hidden]) ~ #matoptFabBtn{bottom:98px;right:24px}
 
       @media(max-width:720px){
         .mo-role-grid,.mo-field-grid{grid-template-columns:1fr}
