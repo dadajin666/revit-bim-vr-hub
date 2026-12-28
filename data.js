@@ -3,12 +3,12 @@
 // Each element box = [minX, minY, minZ, sizeX, sizeY, sizeZ]
 
 window.DEFAULT_BIM_PROJECT = {
-  projectName: "智慧辦公大樓_期末專案.rvt",
+  projectName: "Atelier_Tower_2025.rvt",
   revitVersion: "Autodesk Revit 2025",
   levels: [
-    { code: "1F", name: "迎賓大廳與展示區", elevation: 0.0, height: 3.8 },
-    { code: "2F", name: "開放式設計辦公區", elevation: 3.8, height: 3.8 },
-    { code: "3F", name: "主管會議與景觀露台", elevation: 7.6, height: 3.8 }
+    { code: "1F", name: "Grand Lobby & Gallery", elevation: 0.0, height: 3.8 },
+    { code: "2F", name: "Collaborative Design Studio", elevation: 3.8, height: 3.8 },
+    { code: "3F", name: "Executive Suite & Sky Terrace", elevation: 7.6, height: 3.8 }
   ],
   gridAxes: {
     x: [
@@ -25,17 +25,17 @@ window.DEFAULT_BIM_PROJECT = {
   },
   rooms: [
     // 1F
-    { level: "1F", name: "主迎賓大廳", number: "101", area: "88.5 m²", x: -4.2, z: 3.4 },
-    { level: "1F", name: "建築模型展示區", number: "102", area: "64.0 m²", x: 6.2, z: 3.2 },
-    { level: "1F", name: "電梯核心與機房", number: "103", area: "32.0 m²", x: -6.8, z: -3.5 },
-    { level: "1F", name: "多功能簡報室", number: "104", area: "58.2 m²", x: 4.5, z: -3.5 },
+    { level: "1F", name: "Main Reception Lobby", number: "101", area: "88.5 m²", x: -4.2, z: 3.4 },
+    { level: "1F", name: "Architectural Model Gallery", number: "102", area: "64.0 m²", x: 6.2, z: 3.2 },
+    { level: "1F", name: "Vertical Core & Mechanical", number: "103", area: "32.0 m²", x: -6.8, z: -3.5 },
+    { level: "1F", name: "Briefing Auditorium", number: "104", area: "58.2 m²", x: 4.5, z: -3.5 },
     // 2F
-    { level: "2F", name: "BIM 協作辦公區", number: "201", area: "112.0 m²", x: 3.0, z: 2.8 },
-    { level: "2F", name: "數位製造工作室", number: "202", area: "76.5 m²", x: -5.5, z: 2.8 },
-    { level: "2F", name: "討論休憩中庭", number: "203", area: "44.0 m²", x: 4.5, z: -3.6 },
+    { level: "2F", name: "Open BIM Design Studio", number: "201", area: "112.0 m²", x: 3.0, z: 2.8 },
+    { level: "2F", name: "Digital Fabrication Lab", number: "202", area: "76.5 m²", x: -5.5, z: 2.8 },
+    { level: "2F", name: "Atrium Lounge", number: "203", area: "44.0 m²", x: 4.5, z: -3.6 },
     // 3F
-    { level: "3F", name: "主管決策會議室", number: "301", area: "72.0 m²", x: -4.5, z: 1.5 },
-    { level: "3F", name: "景觀木平台露台", number: "302", area: "84.0 m²", x: 6.0, z: 0.5 }
+    { level: "3F", name: "Executive Boardroom", number: "301", area: "72.0 m²", x: -4.5, z: 1.5 },
+    { level: "3F", name: "Timber Sky Terrace", number: "302", area: "84.0 m²", x: 6.0, z: 0.5 }
   ],
   doors: [
     { level: "1F", x: -0.9, z: 7.0, width: 1.8, dir: "in-north" },
@@ -48,41 +48,41 @@ window.DEFAULT_BIM_PROJECT = {
   waypoints: [
     {
       id: "wp-lobby",
-      name: "1F 主入口迎賓視角",
+      name: "1F Main Entrance Arrival",
       level: "1F",
-      desc: "面對服務櫃台與右側展示區",
+      desc: "Facing the sculpted reception desk and architectural model gallery.",
       vr: { x: -1.5, z: 5.4, yaw: 0.32, pitch: -0.02 },
       cam3d: { yaw: 0.65, pitch: 0.42, dist: 27 }
     },
     {
       id: "wp-exhibit",
-      name: "1F 模型展示區漫遊",
+      name: "1F Gallery & Curtain Facade",
       level: "1F",
-      desc: "檢視展台動線與帷幕採光",
+      desc: "Inspect circulation clearances and daylighting across the east glazing.",
       vr: { x: 2.4, z: 4.8, yaw: -0.55, pitch: -0.04 },
       cam3d: { yaw: -0.65, pitch: 0.45, dist: 24 }
     },
     {
       id: "wp-office",
-      name: "2F 開放辦公區 & MEP",
+      name: "2F Design Studio & MEP",
       level: "2F",
-      desc: "檢查天花風管淨高與辦公桌配置",
+      desc: "Verify HVAC supply duct soffit clearance above collaborative workstations.",
       vr: { x: -1.8, z: 4.5, yaw: 0.52, pitch: 0.08 },
       cam3d: { yaw: 0.5, pitch: 0.5, dist: 25 }
     },
     {
       id: "wp-boardroom",
-      name: "3F 主管會議室與露台",
+      name: "3F Boardroom & Sky Terrace",
       level: "3F",
-      desc: "會議空間視線與東側景觀露台",
+      desc: "Sightlines from executive seating out toward the timber deck.",
       vr: { x: -7.5, z: 1.5, yaw: 1.55, pitch: -0.03 },
       cam3d: { yaw: 0.85, pitch: 0.38, dist: 24 }
     },
     {
       id: "wp-bird",
-      name: "全棟東北向鳥瞰",
+      name: "Northeast Aerial Overview",
       level: "ALL",
-      desc: "整體量體與三層立面檢視",
+      desc: "Full architectural massing and three-storey facade composition.",
       vr: { x: -0.5, z: 5.5, yaw: 0.25, pitch: 0.0 },
       cam3d: { yaw: 0.72, pitch: 0.48, dist: 31 }
     }
@@ -90,36 +90,36 @@ window.DEFAULT_BIM_PROJECT = {
   issues: [
     {
       id: "ISS-01",
-      title: "2F 空調主風管與 B2 柱位鄰近確認",
+      title: "2F Primary HVAC Duct Clearance at Column B2",
       severity: "high",
-      author: "機電 MEP 組",
+      author: "MEP Engineering",
       level: "2F",
       x: 1.5,
       z: 0.8,
       yaw: -0.4,
-      desc: "在 VR 第一人稱仰視確認主風管底部高程為 +6.85m，建議維持天花完成面 3.0m 以上。"
+      desc: "Verified soffit elevation at +6.85m in VR first-person view; maintain minimum 3.0m finished ceiling height."
     },
     {
       id: "ISS-02",
-      title: "1F 南向玻璃帷幕西曬遮陽考量",
+      title: "1F South Glazing Solar Shading Louvers",
       severity: "medium",
-      author: "建築設計組",
+      author: "Architectural Studio",
       level: "1F",
       x: 0.0,
       z: 4.8,
       yaw: 3.1,
-      desc: "大廳南向落地帷幕面寬 12m，建議於外立面增設水平金屬遮陽格柵。"
+      desc: "12m south-facing Low-E curtain span; propose horizontal anodized aluminum brise-soleil fins."
     },
     {
       id: "ISS-03",
-      title: "3F 露台玻璃欄杆與無障礙門檻銜接",
+      title: "3F Terrace Balustrade & Accessible Threshold",
       severity: "low",
-      author: "施工圖組",
+      author: "Technical Detailing",
       level: "3F",
       x: 2.8,
       z: 1.2,
       yaw: 1.57,
-      desc: "會議室通往景觀木平台之落地推拉門需檢核 1:12 導水坡道細節。"
+      desc: "Confirm 1:12 drainage transition and flush track detail at sliding glass portal."
     }
   ],
   elements: []

@@ -14,20 +14,20 @@ function setupViewer(h) {
     const r = h.room, p = project(), el = p.elements.find(x => x.id === s.selectedId);
     const area = parseFloat(r?.area);
     space.innerHTML =
-      '<strong>樓層與空間</strong>' +
-      '<select aria-label="樓層" id="floorPick"><option value="ALL">全棟</option>' +
+      "<strong>Levels & Spaces</strong>" +
+      '<select aria-label="Level" id="floorPick"><option value="ALL">All Levels</option>' +
       p.levels.map(l => '<option value="' + esc(l.code) + '">' + esc(l.code + " " + l.name) + "</option>").join("") +
-      '</select>' +
-      '<select id="roomPick" aria-label="空間"><option value="">選擇空間</option>' +
+      "</select>" +
+      '<select id="roomPick" aria-label="Space"><option value="">Select Space</option>' +
       (p.rooms || []).map((x, i) => s.activeLevel === "ALL" || x.level === s.activeLevel ? '<option value="' + i + '">' + esc(x.number + " " + x.name) + "</option>" : "").join("") +
       "</select><hr>" +
       (r
-        ? '<div class="hsmall">' + esc(r.level + " / " + r.number) + "</div><h2>" + esc(r.name) + '</h2><p class="area">' + esc(r.area || "面積未提供") + (Number.isFinite(area) ? " · " + (area * 0.3025).toFixed(2) + " 坪" : "") + '</p><p class="hsmall">地坪　' + esc(r.floorMaterial || "未提供") + "<br>天花　" + esc(r.ceilingMaterial || "未提供") + "<br>造價　" + esc(r.cost ?? "未提供") + '</p><button id="planRoom">平面定位</button><button id="walkRoom">進入空間 VR</button>'
-        : "<h2>" + esc(s.activeLevel === "ALL" ? "全棟模型" : s.activeLevel) + "</h2><p>選擇樓層或點選 3D／2D 構件即可查看參數與提出設計修改。</p>") +
+        ? '<div class="hsmall">' + esc(r.level + " / " + r.number) + "</div><h2>" + esc(r.name) + '</h2><p class="area">' + esc(r.area || "Area N/A") + (Number.isFinite(area) ? " · " + (area * 10.7639).toFixed(0) + " sq ft" : "") + '</p><p class="hsmall">Floor: ' + esc(r.floorMaterial || "Specified in BIM") + "<br>Ceiling: " + esc(r.ceilingMaterial || "Specified in BIM") + '</p><button id="planRoom">Locate on Plan</button><button id="walkRoom">Enter VR Walk</button>'
+        : "<h2>" + esc(s.activeLevel === "ALL" ? "Full Building" : s.activeLevel) + "</h2><p>Select a storey or click any element in 3D / 2D to inspect parameters and record design revisions.</p>") +
       (el
-        ? '<hr><div class="hsmall">已選構件 · ' + esc(el.level) + "</div><strong>" + esc(el.name) + "</strong><p>" + esc(el.material || "材質未提供") + '</p><button class="primary" id="ownerEditEl">✏️ 修改此構件（記錄變更）</button><button id="clearEl">取消選取</button>'
+        ? '<hr><div class="hsmall">Selected · ' + esc(el.level) + "</div><strong>" + esc(el.name) + "</strong><p>" + esc(el.material || "Material N/A") + '</p><button class="primary" id="ownerEditEl">Edit Element (Track Revision)</button><button id="clearEl">Clear Selection</button>'
         : "") +
-      '<hr><button class="primary" id="pin">提出審查意見</button><button data-go="changes">業主變更紀錄 (' + (s.changeLogs || []).length + ')</button><button data-go="reviews">審查紀錄</button>';
+      '<hr><button class="primary" id="pin">Pin Review Note</button><button data-go="changes">Revision Log (' + (s.changeLogs || []).length + ')</button><button data-go="reviews">Design Reviews</button>';
 
     $("floorPick").value = s.activeLevel;
     $("roomPick").value = r ? String((p.rooms || []).indexOf(r)) : "";
@@ -111,10 +111,10 @@ function setupViewer(h) {
     Object.assign(s.cam3d, { target: [0, (project().levels.find(l => l.code === wp.level)?.elevation ?? 3) + 1.5, 0] }, wp.cam3d);
     Object.assign(s.cam2d, { x: s.vr.x, z: s.vr.z });
     tour.innerHTML =
-      '<button id="prevStop" ' + (i ? "" : "disabled") + '>← 上一站</button>' +
-      '<div class="hfill"><b>' + (i + 1) + " / " + stops.length + "　" + esc(wp.name) + '</b><div class="hsmall">' + esc(wp.desc) + "</div></div>" +
-      '<button id="endTour">自由檢視</button>' +
-      '<button class="primary" id="nextStop">' + (i === stops.length - 1 ? "完成參觀" : "下一站 →") + "</button>";
+      '<button id="prevStop" ' + (i ? "" : "disabled") + '>← Previous</button>' +
+      '<div class="hfill"><b>' + (i + 1) + " / " + stops.length + " · " + esc(wp.name) + '</b><div class="hsmall">' + esc(wp.desc) + "</div></div>" +
+      '<button id="endTour">Free Explore</button>' +
+      '<button class="primary" id="nextStop">' + (i === stops.length - 1 ? "Finish Tour" : "Next Stop →") + "</button>";
     $("prevStop").onclick = () => step(i - 1);
     $("nextStop").onclick = () => i === stops.length - 1 ? h.go("home") : step(i + 1);
     $("endTour").onclick = () => h.go("model");
@@ -127,7 +127,7 @@ function setupViewer(h) {
   h.viewer = next => {
     animation++;
     const touring = next === "tour" && route().length > 0;
-    if (next === "tour" && !touring) h.flash("這份模型尚未提供導覽視角");
+    if (next === "tour" && !touring) h.flash("No curated tour viewpoints found in this model.");
     if (touring) {
       h.simple = true;
       $("btnResetLayers").click();
@@ -142,10 +142,10 @@ function setupViewer(h) {
     space.hidden = !h.simple;
     tour.hidden = !touring;
     bar.innerHTML =
-      '<button data-go="home">← 總覽</button><strong>' + (h.simple ? "業主模式" : "專業模式") + '</strong><div class="hfill"></div>' +
-      (h.simple ? '<button data-view="3d">3D</button><button data-view="tri">三視圖</button><button data-view="dual">雙視圖</button><button data-view="2d">平面圖</button><button data-view="vr">VR</button><button id="toggleInfo">空間資訊</button>' : "") +
-      '<button id="barImportBtn">匯入 Revit / IFC</button>' +
-      '<button id="switchMode">切換' + (h.simple ? "專業" : "業主") + '模式</button><button id="full">全螢幕</button>';
+      '<button data-go="home">← Overview</button><strong>' + (h.simple ? "Client View" : "Studio Mode") + '</strong><div class="hfill"></div>' +
+      (h.simple ? '<button data-view="3d">3D</button><button data-view="tri">Tri-View</button><button data-view="dual">Dual</button><button data-view="2d">Plan</button><button data-view="vr">VR</button><button id="toggleInfo">Space Info</button>' : "") +
+      '<button id="barImportBtn">Import Revit / IFC</button>' +
+      '<button id="switchMode">' + (h.simple ? "Studio Mode" : "Client View") + '</button><button id="full">Fullscreen</button>';
     bar.querySelectorAll("[data-view]").forEach(b => { b.onclick = () => layout(b.dataset.view); });
     $("barImportBtn").onclick = () => h.openImportModal();
     $("switchMode").onclick = () => { h.simple = !h.simple; h.go("model"); };
@@ -154,7 +154,7 @@ function setupViewer(h) {
         if (document.fullscreenElement) await document.exitFullscreen();
         else await document.documentElement.requestFullscreen();
       } catch {
-        h.flash("此瀏覽器未開放全螢幕");
+        h.flash("Fullscreen is not available in this browser.");
       }
     };
     if (h.simple) {

@@ -10,7 +10,7 @@ function setupReview(h) {
       const ids = new Set(records.map(x => x.id));
       p.issues = [...records, ...(p.issues || []).filter(x => !ids.has(x.id))];
     } catch {
-      h.flash("無法讀取本機紀錄，請使用 JSON 備份");
+      h.flash("Unable to restore local annotations; please back up via JSON.");
     }
     h.renderIssues();
   };
@@ -19,16 +19,16 @@ function setupReview(h) {
     x.updated = Date.now();
     try {
       localStorage.setItem(key, JSON.stringify((project().issues || []).filter(t => t.updated)));
-      h.flash("已儲存在此瀏覽器");
+      h.flash("Saved to local browser storage");
     } catch {
-      h.flash("本機儲存失敗，請離開前匯出 JSON");
+      h.flash("Local storage quota reached; export JSON to preserve records.");
     }
     h.renderIssues();
-    $("alerts").textContent = "待處理 " + (project().issues || []).filter(t => t.status !== "已結案").length;
+    $("alerts").textContent = "Open Issues · " + (project().issues || []).filter(t => t.status !== "Resolved").length;
   };
 
   h.meta = x =>
-    '<span class="pill ' + (x.status === "已結案" ? "done" : x.severity === "high" ? "high" : "") + '">' + esc(x.status || "待處理") + "</span>　" +
+    '<span class="pill ' + (x.status === "Resolved" ? "done" : x.severity === "high" ? "high" : "") + '">' + esc(x.status || "Open") + "</span> · " +
     '<span class="hsmall">' + esc([x.id, x.level, x.roomName, x.kind, x.author].filter(Boolean).join(" · ")) + "</span>";
 
   $("desk").addEventListener("click", e => {
@@ -39,26 +39,26 @@ function setupReview(h) {
   h.reviews = (expanded = -1) => {
     const list = project().issues || [];
     $("sheet").innerHTML =
-      '<div class="hrow"><h1 class="hfill">審查紀錄</h1><button data-go="changes">業主變更紀錄</button><button data-go="export">匯出 JSON</button><button class="primary" data-go="model">進入模型標註</button></div>' +
-      '<p class="hsmall">紀錄保存在本機瀏覽器，切換身分可模擬協作；所有回覆與結案也會自動寫入「變更紀錄」。</p>' +
+      '<div class="hrow"><h1 class="hfill">Design Reviews</h1><button data-go="changes">Revision Log</button><button data-go="export">Export JSON</button><button class="primary" data-go="model">Annotate in Model</button></div>' +
+      '<p class="hsmall">Reviews persist locally. Replies and status updates are automatically recorded in the Client Revision Log.</p>' +
       '<div class="hlist">' +
       (list.map((x, i) =>
         '<details class="record" ' + (expanded === i ? "open" : "") + ">" +
-          "<summary><span>" + esc(x.id) + "</span><strong>" + esc(x.title) + "</strong><span>" + esc(x.level) + "</span><b>" + esc(x.status || "待處理") + "</b></summary>" +
+          "<summary><span>" + esc(x.id) + "</span><strong>" + esc(x.title) + "</strong><span>" + esc(x.level) + "</span><b>" + esc(x.status || "Open") + "</b></summary>" +
           '<div class="discussion">' + h.meta(x) +
-            "<p>" + esc({ high: "高優先", medium: "中優先", low: "一般備註" }[x.severity] || "備註") + "</p>" +
+            "<p>" + esc({ high: "High Priority", medium: "Medium Priority", low: "General Note" }[x.severity] || "Note") + "</p>" +
             "<p>" + esc(x.desc) + "</p>" +
-            (x.elementId ? "<p>構件 " + esc(x.elementId) + "</p>" : "") +
-            (x.replies || []).map(r => '<p class="reply">' + esc(r.author) + "　" + esc(r.text) + "</p>").join("") +
+            (x.elementId ? "<p>Element " + esc(x.elementId) + "</p>" : "") +
+            (x.replies || []).map(r => '<p class="reply">' + esc(r.author) + " · " + esc(r.text) + "</p>").join("") +
             '<form class="hrow" data-index="' + i + '">' +
-              '<button type="button" data-jump="' + i + '">模型定位 ↗</button>' +
-              '<input aria-label="回覆 ' + esc(x.id) + '" class="hfill" required maxlength="800" placeholder="輸入回覆">' +
-              "<button>回覆</button>" +
-              '<button type="button" data-close="' + i + '">' + (x.status === "已結案" ? "重新開啟" : "結案") + "</button>" +
+              '<button type="button" data-jump="' + i + '">Locate in Model ↗</button>' +
+              '<input aria-label="Reply to ' + esc(x.id) + '" class="hfill" required maxlength="800" placeholder="Add review reply">' +
+              "<button>Reply</button>" +
+              '<button type="button" data-close="' + i + '">' + (x.status === "Resolved" ? "Reopen" : "Resolve") + "</button>" +
             "</form>" +
           "</div>" +
         "</details>"
-      ).join("") || "目前沒有審查紀錄") +
+      ).join("") || "No review annotations recorded.") +
       "</div>";
 
     if (expanded >= 0) $("sheet").querySelector("details[open] summary")?.focus({ preventScroll: true });
@@ -70,17 +70,17 @@ function setupReview(h) {
         const text = f.querySelector("input").value.trim();
         if (!text) return;
         (x.replies ??= []).push({ author: h.role, text, at: Date.now() });
-        x.status = "已回覆";
+        x.status = "Replied";
         h.save(x);
         if (typeof h.recordChange === "function") {
           h.recordChange({
             category: "issue",
             action: "issue",
-            title: `回覆審查標註：${x.title}`,
+            title: `Review Reply: ${x.title}`,
             targetId: x.id,
             level: x.level || "ALL",
-            diffs: [{ field: "審查回覆", before: "", after: text }],
-            note: `由 ${h.role} 回覆`
+            diffs: [{ field: "Reply", before: "", after: text }],
+            note: `Replied by ${h.role}`
           });
         }
         h.reviews(+f.dataset.index);
@@ -90,18 +90,18 @@ function setupReview(h) {
     $("sheet").querySelectorAll("[data-close]").forEach(b => {
       b.onclick = () => {
         const x = list[+b.dataset.close];
-        const prevStatus = x.status || "待處理";
-        x.status = x.status === "已結案" ? "待處理" : "已結案";
+        const prevStatus = x.status || "Open";
+        x.status = x.status === "Resolved" ? "Open" : "Resolved";
         h.save(x);
         if (typeof h.recordChange === "function") {
           h.recordChange({
             category: "issue",
             action: "issue",
-            title: `變更審查狀態：${x.title}`,
+            title: `Review Status Updated: ${x.title}`,
             targetId: x.id,
             level: x.level || "ALL",
-            diffs: [{ field: "處理狀態", before: prevStatus, after: x.status }],
-            note: `由 ${h.role} 更新狀態`
+            diffs: [{ field: "Status", before: prevStatus, after: x.status }],
+            note: `Updated by ${h.role}`
           });
         }
         h.reviews(+b.dataset.close);

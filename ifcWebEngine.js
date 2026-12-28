@@ -807,7 +807,7 @@ class IfcWebEngine {
 
       ctx.font = "600 11px sans-serif";
       ctx.fillStyle = "#6ee7b7";
-      ctx.fillText("VR 視點", sHead[0] + 8, sHead[1] - 6);
+      ctx.fillText("VR Cam", sHead[0] + 8, sHead[1] - 6);
     }
 
     for (const iss of project.issues || []) {

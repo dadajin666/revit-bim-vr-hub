@@ -4,12 +4,12 @@
 
 (function () {
   const STAGES = [
-    { key: "foundation", label: "基礎放樣", desc: "地坪整地、基礎結構板與結構軸線放樣", categories: ["Floor"], maxLevelIdx: 0 },
-    { key: "structure", label: "結構柱樑", desc: "1F–3F 高強度 RC 矩形柱與樓層結構樓板逐層澆置", categories: ["Floor", "Column"], maxLevelIdx: 2 },
-    { key: "envelope", label: "牆體圍護", desc: "清水模結構外牆、耐震核心筒與室內隔間立面施作", categories: ["Floor", "Column", "Wall"], maxLevelIdx: 2 },
-    { key: "curtain", label: "帷幕門窗", desc: "Low-E 複層低輻射玻璃帷幕與露台安全護欄吊裝", categories: ["Floor", "Column", "Wall", "Curtain"], maxLevelIdx: 2 },
-    { key: "mep", label: "機電管線", desc: "天花空調送風主幹管、消防撒水與冰水系統佈設", categories: ["Floor", "Column", "Wall", "Curtain", "MEP"], maxLevelIdx: 2 },
-    { key: "handover", label: "精裝完工", desc: "大廳接待櫃台、協作辦公區家具配置與完工交付", categories: ["Floor", "Column", "Wall", "Curtain", "MEP", "Furniture"], maxLevelIdx: 2 }
+    { key: "foundation", label: "Foundation", desc: "Datum calibration, structural grid layout & reinforced mat footing.", categories: ["Floor"], maxLevelIdx: 0 },
+    { key: "structure", label: "Structure", desc: "Cast-in-place RC columns & progressive multi-storey floor decks.", categories: ["Floor", "Column"], maxLevelIdx: 2 },
+    { key: "envelope", label: "Envelope", desc: "Architectural concrete shear walls, core shafts & acoustic partitions.", categories: ["Floor", "Column", "Wall"], maxLevelIdx: 2 },
+    { key: "curtain", label: "Glazing", desc: "Low-E double-glazed curtain facades & cantilevered glass balustrades.", categories: ["Floor", "Column", "Wall", "Curtain"], maxLevelIdx: 2 },
+    { key: "mep", label: "MEP Systems", desc: "Primary HVAC supply trunks, chilled-water mains & fire suppression.", categories: ["Floor", "Column", "Wall", "Curtain", "MEP"], maxLevelIdx: 2 },
+    { key: "handover", label: "Handover", desc: "Bespoke reception millwork, studio workstations & commissioning.", categories: ["Floor", "Column", "Wall", "Curtain", "MEP", "Furniture"], maxLevelIdx: 2 }
   ];
 
   const CAT_ORDER = { Floor: 0, Column: 1, Wall: 2, Curtain: 3, MEP: 4, Furniture: 5 };
