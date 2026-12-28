@@ -61,6 +61,7 @@ window.startHub = function (api) {
   const hub = $("hub"), entry = $("entry"), desk = $("desk"), shell = document.querySelector(".app-shell");
   const project = () => s.project;
   let role = 0, page = "", timer;
+  const navHistory = [];
   let heroStage = null;
   let savedHeroState = { mode: "build", playing: true, progress: 0.08 };
   let entryDropdownOpen = false;
@@ -254,6 +255,7 @@ window.startHub = function (api) {
     entryDropdownOpen = false;
     hubDropdownOpen = false;
     activeLightboxIdx = -1;
+    const fromEntry = !entry.hidden;
     stopHeroStage();
     role = roleIndex;
     const rc = getRoleCards()[role] || getRoleCards()[0];
@@ -267,7 +269,11 @@ window.startHub = function (api) {
     h.simple = role === 0;
     h.room = null;
     h.stop = -1;
-    go(targetPageOverride || rc.landing);
+    if (fromEntry) {
+      navHistory.length = 0;
+      navHistory.push("entry");
+    }
+    go(targetPageOverride || rc.landing, { skipPush: fromEntry });
     if (start4d) {
       setTimeout(() => { if (typeof api.startWorkspace4D === "function") api.startWorkspace4D(); }, 100);
     }
@@ -718,7 +724,22 @@ window.startHub = function (api) {
   renderRail();
 
   // Wire unified Hub Header & Centered Dropdown
+  function goBack() {
+    setHubDropdownOpen(false);
+    const prev = navHistory.pop();
+    if (!prev || prev === "entry") {
+      if (s.ws) { s.ws.close(); s.ws = null; }
+      login(false);
+      return;
+    }
+    go(prev, { skipPush: true });
+  }
+
+  const btnNavBack = $("btnNavBack");
+  if (btnNavBack) btnNavBack.onclick = goBack;
+
   $("hubBrandHome").onclick = () => {
+    navHistory.length = 0;
     if (s.ws) { s.ws.close(); s.ws = null; }
     login(false);
   };
@@ -728,6 +749,10 @@ window.startHub = function (api) {
   };
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && hubDropdownOpen) setHubDropdownOpen(false);
+    if (e.altKey && e.key === "ArrowLeft" && !hub.hidden) {
+      e.preventDefault();
+      goBack();
+    }
   });
 
   document.querySelectorAll("[data-hub-lang]").forEach(btn => {
@@ -751,15 +776,31 @@ window.startHub = function (api) {
     if (centerLbl) {
       centerLbl.textContent = page ? t(`nav_${page}`) : t("menuBtn");
     }
+    const backBtn = $("btnNavBack");
+    if (backBtn) {
+      const prevKey = navHistory.length ? navHistory[navHistory.length - 1] : "entry";
+      const prevLabel = t(`nav_${prevKey}`);
+      backBtn.title = `${t("navBackToPrefix")}${prevLabel} (Alt + ←)`;
+      const span = backBtn.querySelector("span");
+      if (span) span.textContent = t("navBack");
+    }
     document.querySelectorAll("[data-hub-lang]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.hubLang === lang);
     });
   }
 
-  function go(next) {
+  function go(next, opts = {}) {
     if (next === "export") return $("btnExportReport").click();
     if (next === "import") return api.openImportModal();
     setHubDropdownOpen(false);
+    if (!opts.skipPush) {
+      if (!entry.hidden) {
+        navHistory.push("entry");
+      } else if (page && page !== next) {
+        navHistory.push(page);
+      }
+      if (navHistory.length > 30) navHistory.shift();
+    }
     if (hub.hidden) {
       stopHeroStage();
       entry.hidden = true;
@@ -802,6 +843,7 @@ window.startHub = function (api) {
     i18n,
     project,
     go,
+    goBack,
     roles: roleKeys,
     flash,
     updateHeaderBadges,

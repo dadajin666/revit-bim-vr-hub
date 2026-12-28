@@ -823,7 +823,7 @@
               ${isOwner ? `<button type="button" class="mo-btn mo-btn-ghost" id="moSkipGate">略過短碼，直接進入展示空間</button>` : ""}
             </div>
             <div class="mo-btn-row">
-              <button type="button" class="mo-btn" id="moGateCancel">取消</button>
+              <button type="button" class="mo-btn" id="moGateCancel">← 上一步</button>
               <button type="submit" form="moGateForm" class="mo-btn mo-btn-primary" id="moGateSubmit" ${state.loading ? "disabled" : ""}>
                 ${state.loading ? "連線驗證中..." : (isOwner ? "驗證短碼並開啟材質選配" : `以${esc(activeRole.name)}身分繼續`)}
               </button>
@@ -1117,6 +1117,7 @@
               ${totalPrice > 0 ? `<span class="mo-helper" style="margin-left:12px">預估總參考價：<strong>${esc(detectedCurrency)} ${totalPrice.toLocaleString("zh-TW")}</strong></span>` : ""}
             </div>
             <div class="mo-btn-row">
+              <button type="button" class="mo-btn" id="moStudioBackBtn">← 上一步</button>
               <button type="button" class="mo-btn" id="moEnterHubBtn">進入 3D / VR 建築工作區</button>
               ${!isLocked ? `
                 <button type="button" class="mo-btn mo-btn-primary" id="moSubmitResultBtn" ${state.submitting || furnitureAll.length === 0 ? "disabled" : ""}>
@@ -1143,6 +1144,9 @@
     }
 
     document.getElementById("moSwitchCodeBtn").addEventListener("click", () => {
+      openGateModal(state.pendingTarget, 0);
+    });
+    document.getElementById("moStudioBackBtn").addEventListener("click", () => {
       openGateModal(state.pendingTarget, 0);
     });
 

@@ -54,6 +54,22 @@ body{background:var(--obsidian);color:var(--ink);font-size:14px}
   flex:none;
 }
 .hhead-left{display:flex;align-items:center;gap:10px;min-width:0}
+.hhead-back-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid rgba(255,255,255,.24)!important;
+  background:rgba(255,255,255,.07)!important;
+  color:#ffffff!important;
+  padding:6px 12px!important;
+  border-radius:999px!important;
+  font-size:12.5px!important;
+  font-weight:500;
+  white-space:nowrap;
+  flex:none;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.hhead-back-btn:hover{background:#ffffff!important;color:#0a0b0e!important;border-color:#ffffff!important}
+.hhead-back-btn svg{width:14px;height:14px;flex:none}
 .hhead-center{display:flex;align-items:center;justify-content:center}
 .hhead-right{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .p-wordmark-btn{
