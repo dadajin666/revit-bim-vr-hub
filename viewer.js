@@ -1,13 +1,24 @@
 function setupViewer(h) {
   const { $, state: s, esc, t, project, setLevel, selectElement, requestRender } = h;
-  const bar = $("viewerBar"), space = $("space"), tour = $("tour");
+  const space = $("space"), tour = $("tour");
   const route = () => [...(project().waypoints || [])].sort((a, b) => Number(b.level === "ALL") - Number(a.level === "ALL"));
 
   function layout(k) {
     const btn = document.querySelector('[data-layout="' + k + '"]');
     if (btn) btn.click();
-    bar.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("chosen", b.dataset.view === k));
     requestRender("all");
+  }
+
+  function syncTopbarButtons() {
+    const btnSpace = $("btnTopbarSpace");
+    const btnInspector = $("btnTopbarInspector");
+    if (btnSpace) {
+      btnSpace.hidden = !h.simple;
+      btnSpace.classList.toggle("active", !space.hidden);
+    }
+    if (btnInspector) {
+      btnInspector.textContent = h.simple ? t("tbInspector") : t("tbSimple");
+    }
   }
 
   function info() {
@@ -85,6 +96,35 @@ function setupViewer(h) {
   $("viewportGrid").addEventListener("pointerdown", () => animation++);
   $("viewportGrid").addEventListener("wheel", () => animation++);
 
+  // 統一工具列按鈕（取代原本割裂的第二層 #viewerBar）
+  const btnSpace = $("btnTopbarSpace");
+  if (btnSpace) {
+    btnSpace.addEventListener("click", () => {
+      space.hidden = !space.hidden;
+      if (!space.hidden) info();
+      syncTopbarButtons();
+      requestRender("all");
+    });
+  }
+  const btnInspector = $("btnTopbarInspector");
+  if (btnInspector) {
+    btnInspector.addEventListener("click", () => {
+      h.simple = !h.simple;
+      h.go("model");
+    });
+  }
+  const btnFull = $("btnTopbarFull");
+  if (btnFull) {
+    btnFull.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        h.flash("Fullscreen is not available in this browser.");
+      }
+    });
+  }
+
   function focus(r, k) {
     if (!tour.hidden && h.room !== r) { tour.hidden = true; h.stop = -1; }
     h.room = r;
@@ -122,7 +162,7 @@ function setupViewer(h) {
     info();
   }
 
-  h.refreshInfo = () => { if (h.simple && !space.hidden) info(); };
+  h.refreshInfo = () => { if (h.simple && !space.hidden) info(); syncTopbarButtons(); };
 
   h.viewer = next => {
     animation++;
@@ -141,24 +181,8 @@ function setupViewer(h) {
     }
     space.hidden = !h.simple;
     tour.hidden = !touring;
-    bar.innerHTML =
-      '<button data-go="home">' + esc(t("vwBackOverview")) + "</button><strong>" + esc(h.simple ? t("vwClientView") : t("vwStudioMode")) + '</strong><div class="hfill"></div>' +
-      (h.simple ? '<button data-view="3d">3D</button><button data-view="tri">' + esc(t("vwTri")) + '</button><button data-view="dual">' + esc(t("vwDual")) + '</button><button data-view="2d">' + esc(t("vwPlan")) + '</button><button data-view="vr">VR</button><button id="toggleInfo">' + esc(t("vwSpaceInfo")) + "</button>" : "") +
-      '<button id="barImportBtn">' + esc(t("headerImport")) + "</button>" +
-      '<button id="switchMode">' + esc(h.simple ? t("vwStudioMode") : t("vwClientView")) + '</button><button id="full">' + esc(t("vwFullscreen")) + "</button>";
-    bar.querySelectorAll("[data-view]").forEach(b => { b.onclick = () => layout(b.dataset.view); });
-    $("barImportBtn").onclick = () => h.openImportModal();
-    $("switchMode").onclick = () => { h.simple = !h.simple; h.go("model"); };
-    $("full").onclick = async () => {
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-      } catch {
-        h.flash("Fullscreen is not available in this browser.");
-      }
-    };
+    syncTopbarButtons();
     if (h.simple) {
-      $("toggleInfo").onclick = () => { space.hidden = !space.hidden; if (!space.hidden) info(); requestRender("all"); };
       if (touring) step(0);
       else { info(); layout(h.jumpView || "tri"); }
     } else {

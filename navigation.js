@@ -48,24 +48,23 @@ window.startHub = function (api) {
     return t(`role_${idx}_name`);
   }
 
-  const navKeys = ["projects", "home", "tour", "model", "changes", "reviews", "export", "settings"];
+  const navKeys = ["home", "model", "tour", "changes", "reviews", "projects", "settings"];
   const icons = [
-    "M3 6h7l2 2h9v12H3Z",
     "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
-    "M12 22S4 14 4 9a8 8 0 0 1 16 0q0 5-8 13z M9 9a3 3 0 1 1 6 0a3 3 0 1 1-6 0",
     "M12 2 2 7v10l10 5 10-5V7z M2 7l10 5 10-5M12 12v10",
+    "M12 22S4 14 4 9a8 8 0 0 1 16 0q0 5-8 13z M9 9a3 3 0 1 1 6 0a3 3 0 1 1-6 0",
     "M12 8v4l3 2 M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5",
     "M3 4h18v13H9l-6 4z M7 9h10M7 13h7",
-    "M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5",
+    "M3 6h7l2 2h9v12H3Z",
     "M2 6h20M2 12h20M2 18h20M6 3v6m11 0v6M9 15v6"
   ];
-  const logo = '<div class="hlogo"><svg viewBox="0 0 32 32"><path fill="#b64d32" d="M1 9 16 1l15 8-15 8z"/><path fill="#dca38d" d="M1 12l13 7v12L1 24z"/><path fill="#772e20" d="M31 12l-13 7v12l13-7z"/></svg><span>REVITSYNC HUB</span></div>';
   const hub = $("hub"), entry = $("entry"), desk = $("desk"), shell = document.querySelector(".app-shell");
   const project = () => s.project;
   let role = 0, page = "", timer;
   let heroStage = null;
   let savedHeroState = { mode: "build", playing: true, progress: 0.08 };
   let entryDropdownOpen = false;
+  let hubDropdownOpen = false;
   let activeLightboxIdx = -1;
   let escListener = null;
 
@@ -105,29 +104,155 @@ window.startHub = function (api) {
     }
   }
 
-  function renderRail() {
-    $("rail").innerHTML =
-      logo +
-      navKeys.map((k, i) => {
-        const label = t(`nav_${k}`);
-        return (
-          (i === 6 ? "<hr>" : "") +
-          '<button title="' + esc(label) + '" aria-label="' + esc(label) + '" data-go="' + k + '"' + (page === k ? ' class="current"' : "") + ">" +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="' + icons[i] + '"/></svg>' +
-          "<span>" + esc(label) + "</span></button>"
-        );
-      }).join("") +
-      `<details class="future"><summary>${esc(t("nav_roadmap"))}</summary><p>${esc(t("nav_roadmap1"))}</p><p>${esc(t("nav_roadmap2"))}</p></details>` +
-      `<button id="fold" aria-label="Toggle Navigation Rail">« <span>${esc(t("nav_collapse"))}</span></button>`;
+  // 統一工作區頂部置中下拉選單（與入口頁完全同一套設計系統）
+  function setHubDropdownOpen(open) {
+    hubDropdownOpen = open;
+    const bd = $("hubCenterDropdownBackdrop");
+    const btn = $("hubCenterMenuBtn");
+    if (bd) bd.hidden = !open;
+    if (btn) {
+      btn.classList.toggle("is-open", open);
+      btn.setAttribute("aria-expanded", String(open));
+    }
+    if (open) renderHubDropdown();
+  }
 
-    $("fold").onclick = $("menu").onclick = () => {
-      hub.classList.toggle("slim");
-      requestRender("all");
+  function renderHubDropdown() {
+    const panel = $("hubCenterDropdown");
+    if (!panel) return;
+    const lang = i18n.getLang();
+    const roleCards = getRoleCards();
+    const logsCount = (s.changeLogs || []).length;
+    const openIssuesCount = (project().issues || []).filter(x => x.status !== "Resolved").length;
+
+    const navMeta = {
+      home: { badge: "" },
+      model: { badge: "3D · 2D · VR" },
+      tour: { badge: "VR" },
+      changes: { badge: String(logsCount) },
+      reviews: { badge: String(openIssuesCount) },
+      projects: { badge: "" },
+      settings: { badge: "" }
     };
+
+    panel.innerHTML = `
+      <div class="p-dd-head">
+        <div class="p-dd-lang-wrap">
+          <div>
+            <div class="p-dd-lang-title">${esc(t("langLabel"))}</div>
+            <div class="p-dd-lang-sub">${esc(t("langDesc"))}</div>
+          </div>
+          <div class="p-lang-seg" role="group" aria-label="${esc(t("langLabel"))}">
+            <button type="button" class="p-lang-opt${lang === "en" ? " active" : ""}" data-hub-dd-lang="en">English</button>
+            <button type="button" class="p-lang-opt${lang === "zh" ? " active" : ""}" data-hub-dd-lang="zh">繁體中文</button>
+          </div>
+        </div>
+        <button type="button" class="p-dd-close" id="pCloseHubDropdown" aria-label="${esc(t("ddClose"))}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="p-dd-grid">
+        <div class="p-dd-col">
+          <h3>${esc(t("hubDdColNav"))}</h3>
+          <div class="p-dd-list">
+            ${navKeys.map((k, i) => `
+              <button type="button" class="p-dd-item${page === k ? " is-current" : ""}" data-hub-go="${k}">
+                <div class="p-dd-nav-row">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="${icons[i]}"/></svg>
+                  <strong>${esc(t(`nav_${k}`))}</strong>
+                </div>
+                ${navMeta[k]?.badge ? `<span class="p-dd-badge">${esc(navMeta[k].badge)}</span>` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>'}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="p-dd-col">
+          <h3>${esc(t("hubDdColRole"))}</h3>
+          <div class="p-dd-list">
+            ${roleCards.map(rc => `
+              <button type="button" class="p-dd-item${role === rc.idx ? " is-current" : ""}" data-hub-role="${rc.idx}">
+                <div>
+                  <strong>${esc(rc.title)}</strong>
+                  <span>${esc(rc.entryHint)}</span>
+                </div>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="p-dd-col">
+          <h3>${esc(t("hubDdColQuick"))}</h3>
+          <div class="p-dd-list">
+            <button type="button" class="p-dd-item" id="hubDdBackEntry">
+              <div><strong>${esc(t("hubBackEntry"))}</strong><span>${esc(t("hubBackEntryDesc"))}</span></div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h18M9 6l-6 6 6 6"/></svg>
+            </button>
+            <button type="button" class="p-dd-item" id="hubDdImport">
+              <div><strong>${esc(t("ddImportCenter"))}</strong><span>${esc(t("ddImportCenterDesc"))}</span></div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 20h16"/></svg>
+            </button>
+            <button type="button" class="p-dd-item" id="hubDdLaunch4d">
+              <div><strong>${esc(t("ddLaunch4d"))}</strong><span>${esc(t("ddLaunch4dDesc"))}</span></div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="7,5 19,12 7,19"/></svg>
+            </button>
+            <button type="button" class="p-dd-item" id="hubDdExport">
+              <div><strong>${esc(t("nav_export"))}</strong><span>JSON / CSV BIM Handover</span></div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    $("pCloseHubDropdown").onclick = () => setHubDropdownOpen(false);
+    panel.querySelectorAll("[data-hub-dd-lang]").forEach(btn => {
+      btn.onclick = () => i18n.setLang(btn.dataset.hubDdLang);
+    });
+    panel.querySelectorAll("[data-hub-go]").forEach(btn => {
+      btn.onclick = () => {
+        setHubDropdownOpen(false);
+        go(btn.dataset.hubGo);
+      };
+    });
+    panel.querySelectorAll("[data-hub-role]").forEach(btn => {
+      btn.onclick = () => {
+        setHubDropdownOpen(false);
+        enterAsRole(Number(btn.dataset.hubRole));
+      };
+    });
+    $("hubDdBackEntry").onclick = () => {
+      setHubDropdownOpen(false);
+      if (s.ws) { s.ws.close(); s.ws = null; }
+      login(false);
+    };
+    $("hubDdImport").onclick = () => {
+      setHubDropdownOpen(false);
+      api.openImportModal();
+    };
+    $("hubDdLaunch4d").onclick = () => {
+      setHubDropdownOpen(false);
+      go("model");
+      setTimeout(() => { if (typeof api.startWorkspace4D === "function") api.startWorkspace4D(); }, 90);
+    };
+    $("hubDdExport").onclick = () => {
+      setHubDropdownOpen(false);
+      $("btnExportReport").click();
+    };
+  }
+
+  function renderRail() {
+    // 保留相容性 DOM 結構（視覺上已由頂部置中下拉選單統一取代）
+    const railEl = $("rail");
+    if (!railEl) return;
+    railEl.innerHTML = navKeys.map(k => `<button data-go="${k}">${esc(t(`nav_${k}`))}</button>`).join("");
   }
 
   function enterAsRole(roleIndex, targetPageOverride, start4d = false) {
     entryDropdownOpen = false;
+    hubDropdownOpen = false;
     activeLightboxIdx = -1;
     stopHeroStage();
     role = roleIndex;
@@ -137,7 +262,6 @@ window.startHub = function (api) {
     entry.hidden = true;
     hub.hidden = false;
     hub.classList.toggle("reader", role === 0 || role === 2);
-    $("identity").textContent = getRoleDisplayName(role) + " ▾";
     syncRoleToActor();
     activateRightTab("properties");
     h.simple = role === 0;
@@ -151,6 +275,7 @@ window.startHub = function (api) {
 
   function login(preserveScroll = false) {
     const prevScrollTop = preserveScroll ? entry.scrollTop : 0;
+    setHubDropdownOpen(false);
     stopHeroStage();
     hub.hidden = true;
     entry.hidden = false;
@@ -501,7 +626,6 @@ window.startHub = function (api) {
       card.onclick = () => enterAsRole(Number(card.dataset.enterRole));
     });
 
-    // Centered Dropdown Toggle & Interactions
     const ddBackdrop = $("pCenterDropdownBackdrop");
     const ddBtn = $("pCenterMenuBtn");
 
@@ -548,7 +672,6 @@ window.startHub = function (api) {
       enterAsRole(3, "model", true);
     };
 
-    // Architectural Render Lightbox
     const lbBackdrop = $("pRenderLightbox");
     function openLightbox(idx) {
       const items = getRenderGallery();
@@ -594,10 +717,24 @@ window.startHub = function (api) {
 
   renderRail();
 
-  $("identity").onclick = () => {
+  // Wire unified Hub Header & Centered Dropdown
+  $("hubBrandHome").onclick = () => {
     if (s.ws) { s.ws.close(); s.ws = null; }
     login(false);
   };
+  $("hubCenterMenuBtn").onclick = () => setHubDropdownOpen(!hubDropdownOpen);
+  $("hubCenterDropdownBackdrop").onclick = e => {
+    if (e.target === $("hubCenterDropdownBackdrop")) setHubDropdownOpen(false);
+  };
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && hubDropdownOpen) setHubDropdownOpen(false);
+  });
+
+  document.querySelectorAll("[data-hub-lang]").forEach(btn => {
+    btn.addEventListener("click", () => i18n.setLang(btn.dataset.hubLang));
+  });
+
+  $("identity").onclick = () => setHubDropdownOpen(true);
 
   const btnLangToggle = $("btnLangToggle");
   if (btnLangToggle) {
@@ -605,31 +742,37 @@ window.startHub = function (api) {
   }
 
   function updateHeaderBadges() {
+    const lang = i18n.getLang();
     $("projectLabel").textContent = project().projectName;
     $("release").textContent = project().revitVersion || "Version N/A";
     $("alerts").textContent = t("openIssuesPrefix") + (project().issues || []).filter(x => x.status !== "Resolved").length;
     $("identity").textContent = getRoleDisplayName(role) + " ▾";
+    const centerLbl = $("hubCenterMenuLabel");
+    if (centerLbl) {
+      centerLbl.textContent = page ? t(`nav_${page}`) : t("menuBtn");
+    }
+    document.querySelectorAll("[data-hub-lang]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.hubLang === lang);
+    });
   }
 
   function go(next) {
     if (next === "export") return $("btnExportReport").click();
     if (next === "import") return api.openImportModal();
+    setHubDropdownOpen(false);
     if (hub.hidden) {
       stopHeroStage();
       entry.hidden = true;
       hub.hidden = false;
-      $("identity").textContent = getRoleDisplayName(role) + " ▾";
       syncRoleToActor();
     }
     const viewer = ["model", "tour"].includes(next);
-    if (viewer || innerWidth <= 1150) hub.classList.add("slim");
-    else if (page === "model" || page === "tour") hub.classList.remove("slim");
     page = next;
     hub.dataset.page = page;
     updateHeaderBadges();
-    $("rail").querySelectorAll("[data-go]").forEach(b => b.classList.toggle("current", b.dataset.go === page));
     $("tour").hidden = true;
-    shell.hidden = $("viewerBar").hidden = !viewer;
+    $("viewerBar").hidden = true;
+    shell.hidden = !viewer;
     desk.hidden = viewer;
     if (viewer) {
       h.viewer(next);
@@ -667,11 +810,14 @@ window.startHub = function (api) {
       updateHeaderBadges();
       if (!entry.hidden) {
         login(true);
-      } else if (page === "home" || page === "projects" || page === "changes" || page === "reviews" || page === "settings") {
-        h.dashboard(page);
-      } else if (page === "model" || page === "tour") {
-        h.viewer(page);
-        h.refreshInfo();
+      } else {
+        if (hubDropdownOpen) renderHubDropdown();
+        if (page === "home" || page === "projects" || page === "changes" || page === "reviews" || page === "settings") {
+          h.dashboard(page);
+        } else if (page === "model" || page === "tour") {
+          h.viewer(page);
+          h.refreshInfo();
+        }
       }
     },
     get role() { return getRoleDisplayName(role); },

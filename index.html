@@ -14,15 +14,48 @@
   <div id="hub" hidden>
     <nav id="rail" aria-label="Workspace Navigation"></nav>
     <div class="hbody">
-      <header class="hrow" id="hhead">
-        <button id="menu" aria-label="Toggle Navigation">☰</button>
-        <strong id="projectLabel" class="hfill"></strong>
-        <small id="release"></small>
-        <button id="btnLangToggle" class="lang-switch-btn" title="Switch English / 繁體中文">EN / 繁中</button>
-        <button id="btnHeaderImport" data-i18n="headerImport" title="Inspect and import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON models">Import Revit / IFC</button>
-        <button id="alerts" data-go="reviews"></button>
-        <button id="identity" title="Switch Stakeholder Role"></button>
+      <header class="hhead-unified" id="hhead">
+        <div class="hhead-left">
+          <button type="button" id="menu" hidden aria-hidden="true">☰</button>
+          <button type="button" class="p-wordmark-btn" id="hubBrandHome" title="Return to 4D Stage & Renders">REVITSYNC HUB</button>
+          <span class="hhead-sep" aria-hidden="true">/</span>
+          <strong id="projectLabel" class="hhead-project"></strong>
+          <small id="release" class="hhead-release"></small>
+        </div>
+
+        <div class="hhead-center">
+          <button type="button" class="p-menu-trigger" id="hubCenterMenuBtn" aria-expanded="false" aria-controls="hubCenterDropdown">
+            <svg class="p-menu-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/>
+            </svg>
+            <span id="hubCenterMenuLabel">Menu</span>
+            <svg class="p-menu-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="hhead-right">
+          <div class="p-nav-lang" role="group" aria-label="Language Selector">
+            <button type="button" class="p-lang-chip active" data-hub-lang="en">EN</button>
+            <button type="button" class="p-lang-chip" data-hub-lang="zh">繁中</button>
+          </div>
+          <button type="button" id="btnLangToggle" hidden aria-hidden="true">EN / 繁中</button>
+          <button type="button" class="p-nav-btn" id="btnHeaderImport" title="Import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON models">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 20h16"/>
+            </svg>
+            <span class="p-nav-btn-label" data-i18n="headerImport">Import Model</span>
+          </button>
+          <button type="button" class="hhead-pill" id="alerts" data-go="reviews"></button>
+          <button type="button" class="hhead-pill hhead-role" id="identity" title="Switch Stakeholder Role"></button>
+        </div>
       </header>
+
+      <!-- Unified Centered Dropdown for Workspace Hub -->
+      <div class="p-dd-backdrop" id="hubCenterDropdownBackdrop" hidden>
+        <div class="p-dd-panel" id="hubCenterDropdown" role="dialog" aria-modal="true" aria-label="Workspace Navigation"></div>
+      </div>
       <main id="desk"></main>
       <div id="viewerBar" class="hrow" hidden></div>
 
@@ -81,17 +114,20 @@
 
           <!-- Right Actions & Revit Plugin Status -->
           <div class="topbar-right">
+            <button type="button" class="btn-outline" id="btnTopbarSpace" data-i18n="tbSpace" title="Toggle Spatial Room Info Drawer">Space Info</button>
+            <button type="button" class="btn-outline" id="btnTopbarInspector" data-i18n="tbSimple" title="Toggle Sidebars & Full BIM Inspector">Clean View</button>
             <button class="sync-badge" id="btnRevitBridge" title="Configure Revit Add-in WebSocket Bridge">
               <span class="status-dot simulated" id="bridgeStatusDot"></span>
               <span id="bridgeStatusText">Local Simulation</span>
             </button>
             <button class="btn-outline" id="btnImportRevit" data-i18n="headerImport" title="Import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON">
-              Import Revit / IFC
+              Import Model
             </button>
             <input type="file" id="revitFileInput" accept=".rvt,.rfa,.rte,.ifc,.json" hidden />
             <button class="btn-primary" id="btnExportReport" data-i18n="ui_exportReport" title="Export BIM Review & Client Revision Report">
               Export Report
             </button>
+            <button type="button" class="btn-outline" id="btnTopbarFull" data-i18n="vwFullscreen" title="Toggle Fullscreen">Fullscreen</button>
           </div>
         </header>
 
