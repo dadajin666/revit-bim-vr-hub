@@ -676,6 +676,7 @@ html, body {
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   background: #131c2e;
 }
 
@@ -794,15 +795,15 @@ html, body {
 
 .vr-dpad {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 8px;
+  bottom: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   background: rgba(15, 23, 42, 0.65);
-  padding: 5px;
-  border-radius: 8px;
+  padding: 4px;
+  border-radius: 7px;
   border: 1px solid rgba(148, 163, 184, 0.25);
   backdrop-filter: blur(4px);
 }
@@ -1631,13 +1632,11 @@ html, body {
 }
 
 .verify-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
+  display: block;
+  padding: 9px 11px;
   border-radius: 6px;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.55;
   margin-bottom: 10px;
 }
 
@@ -1801,7 +1800,7 @@ html, body {
 
 .app-toast {
   position: fixed;
-  top: 64px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 250;

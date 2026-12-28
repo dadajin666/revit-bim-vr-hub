@@ -28,7 +28,9 @@
   }
 
   const saved = loadSavedWorkspace();
-  const initialProject = saved ? saved.project : structuredClone(window.DEFAULT_BIM_PROJECT);
+  const sampleProject = structuredClone(window.DEFAULT_BIM_PROJECT);
+  const initialProject = saved ? saved.project : sampleProject;
+  let portal = null;
   if (!initialProject.loadedFileMeta) {
     initialProject.loadedFileMeta = {
       fileName: initialProject.projectName || "智慧辦公大樓_期末專案.rvt",
@@ -42,6 +44,7 @@
   }
 
   const state = {
+    sample: sampleProject,
     project: initialProject,
     changeLogs: saved && Array.isArray(saved.changeLogs) ? saved.changeLogs : [],
     actor: saved && saved.actor ? saved.actor : { role: "業主", name: "業主代表" },
@@ -269,7 +272,10 @@
   }
 
   function tick() {
-    if (dirty3d || dirty2d || dirtyVr) {
+    const shell = document.querySelector(".app-shell");
+    const hubEl = document.getElementById("hub");
+    const viewerVisible = shell && !shell.hidden && hubEl && !hubEl.hidden;
+    if ((dirty3d || dirty2d || dirtyVr) && viewerVisible) {
       const layout = state.layout;
       const useWebIfc = Boolean(window.IfcWebEngine && window.IfcWebEngine.active);
 
@@ -479,9 +485,54 @@
     state.changeLogs.unshift(entry);
     persistWorkspace();
     renderChangeLogs();
+    if (portal) {
+      if (portal.page === "changes" || portal.page === "home") portal.refreshActivePage();
+      else if (typeof portal.refreshInfo === "function") portal.refreshInfo();
+    }
     broadcastSync("clientChange", entry);
     logSync(`[變更紀錄 ${entry.id}] ${entry.actorRole}(${entry.actorName}) - ${entry.title}`);
     return entry;
+  }
+
+  function locateChangeById(changeId) {
+    const chg = state.changeLogs.find(c => c.id === changeId);
+    if (!chg) return;
+    const found = state.project.elements.find(e => e.id === chg.targetId);
+    if (found) {
+      selectElement(found);
+      focusOnElement(found);
+    } else if (chg.location) {
+      setLevel(chg.level || "1F");
+      state.vr.level = chg.level === "ALL" ? state.vr.level : chg.level;
+      state.vr.x = chg.location.x;
+      state.vr.z = chg.location.z;
+      if (typeof chg.location.yaw === "number") state.vr.yaw = chg.location.yaw;
+      state.cam2d.x = chg.location.x;
+      state.cam2d.z = chg.location.z;
+      state.cam3d.target = [chg.location.x, chg.location.y || 1.8, chg.location.z];
+      state.cam3d.dist = 14;
+      requestRender("all");
+    }
+  }
+
+  function focusLevelView(lvlCode) {
+    const els = (state.project.elements || []).filter(e => lvlCode === "ALL" || e.level === lvlCode);
+    if (!els.length) {
+      autoFitAllViewports();
+      return;
+    }
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const el of els) {
+      if (!Array.isArray(el.box) || el.box.length < 6) continue;
+      minX = Math.min(minX, el.box[0]); maxX = Math.max(maxX, el.box[0] + el.box[3]);
+      minY = Math.min(minY, el.box[1]); maxY = Math.max(maxY, el.box[1] + el.box[4]);
+      minZ = Math.min(minZ, el.box[2]); maxZ = Math.max(maxZ, el.box[2] + el.box[5]);
+    }
+    if (!Number.isFinite(minX)) return;
+    const diag = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ);
+    state.cam3d.target = [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5];
+    state.cam3d.dist = Math.max(12, Math.min(240, diag * 1.15));
+    requestRender("all");
   }
 
   function focusOnElement(el) {
@@ -770,7 +821,13 @@
     renderIssues();
     renderChangeLogs();
     selectElement(null);
-    requestRender();
+    autoFitAllViewports();
+    if (portal) {
+      portal.room = null;
+      portal.restore();
+      portal.refreshActivePage();
+    }
+    requestRender("all");
     logSync("已重置為初始示範模型並清除變更紀錄");
   });
 
@@ -808,7 +865,8 @@
       emptyBox.hidden = false;
       detailsBox.hidden = true;
       clientEditForm.hidden = true;
-      requestRender();
+      if (portal && typeof portal.refreshInfo === "function") portal.refreshInfo();
+      requestRender("all");
       return;
     }
 
@@ -843,6 +901,7 @@
       state.vr.level = el.level;
     }
     activateRightTab("properties");
+    if (portal && typeof portal.refreshInfo === "function") portal.refreshInfo();
     requestRender("all");
     broadcastSync("elementSelected", { id: el.id, name: el.name });
     logSync(`選取構件 ${el.id} (${el.name})`);
@@ -1324,7 +1383,14 @@
   const issueModal = document.getElementById("issueModal");
   const openIssueModal = () => {
     issueModal.hidden = false;
-    document.getElementById("issueAuthor").value = `${state.actor.role} (${state.actor.name})`;
+    const activeRole = portal ? portal.role : state.actor.role;
+    document.getElementById("issueAuthor").value = activeRole === state.actor.role
+      ? `${state.actor.role} (${state.actor.name})`
+      : activeRole;
+    const el = state.project.elements.find(e => e.id === state.selectedId);
+    const ctxParts = [state.activeLevel === "ALL" ? state.vr.level : state.activeLevel, portal?.room?.name, el?.name].filter(Boolean);
+    const ctxLbl = document.getElementById("contextLabel");
+    if (ctxLbl) ctxLbl.textContent = ctxParts.length ? `意見類型（位置：${ctxParts.join(" / ")}）` : "意見類型";
     document.getElementById("issueTitle").focus();
   };
   const closeIssueModal = () => { issueModal.hidden = true; };
@@ -1337,19 +1403,26 @@
   document.getElementById("issueForm").addEventListener("submit", e => {
     e.preventDefault();
     const num = String(state.project.issues.length + 1).padStart(2, "0");
+    const kindEl = document.getElementById("issueKind");
     const newIssue = {
       id: `ISS-${num}`,
+      kind: kindEl ? kindEl.value : "空間",
+      status: "待處理",
       title: document.getElementById("issueTitle").value.trim(),
       severity: document.getElementById("issueSeverity").value,
       author: document.getElementById("issueAuthor").value.trim() || state.actor.name,
       level: state.vr.level,
+      roomName: portal?.room?.name || "",
+      roomNumber: portal?.room?.number || "",
+      elementId: state.selectedId || "",
       x: Number((state.vr.x + Math.sin(state.vr.yaw) * 1.4).toFixed(2)),
       z: Number((state.vr.z - Math.cos(state.vr.yaw) * 1.4).toFixed(2)),
       yaw: state.vr.yaw,
       desc: document.getElementById("issueDesc").value.trim() || "由 VR 沉浸視圖標註"
     };
     state.project.issues.unshift(newIssue);
-    renderIssues();
+    if (portal && typeof portal.save === "function") portal.save(newIssue);
+    else renderIssues();
 
     const lv = state.project.levels.find(l => l.code === newIssue.level);
     recordChange({
@@ -1359,14 +1432,14 @@
       targetId: newIssue.id,
       level: newIssue.level,
       location: { x: newIssue.x, y: (lv ? lv.elevation : 0) + 1.8, z: newIssue.z, yaw: newIssue.yaw },
-      diffs: [{ field: "標註內容", before: "", after: newIssue.desc }],
+      diffs: [{ field: `標註內容 (${newIssue.kind})`, before: "", after: newIssue.desc }],
       note: `座標 (${newIssue.x}, ${newIssue.z}) ・ 優先級：${newIssue.severity}`
     });
 
     activateRightTab("issues");
     e.target.reset();
     closeIssueModal();
-    requestRender();
+    requestRender("all");
     logSync(`新增審查標註 ${newIssue.id}: ${newIssue.title}`);
   });
 
@@ -1737,8 +1810,19 @@
 
     persistWorkspace();
     closeImportModal();
+    if (portal) {
+      portal.room = null;
+      portal.restore();
+      portal.updateHeaderBadges();
+      // 匯入完成後立即進入 BIM 模型三視圖檢視，確保三視圖即時呈現在眼前
+      if (portal.page !== "model") {
+        portal.go("model");
+      } else {
+        portal.refreshInfo();
+      }
+    }
     activateRightTab("changes");
-    requestRender();
+    requestRender("all");
   });
 
   revitFileInput.addEventListener("change", e => {
@@ -1903,5 +1987,22 @@
     logSync("已匯出完整 BIM × VR 審查與業主變更報告 JSON");
   });
 
-  logSync("RevitSync Hub 初始化完成（已啟用 Revit 檔案識別與業主變更追蹤）");
+  if (typeof window.startHub === "function") {
+    portal = window.startHub({
+      state,
+      setLevel,
+      selectElement,
+      requestRender,
+      activateRightTab,
+      renderIssues,
+      openIssueModal,
+      openImportModal,
+      recordChange,
+      revertChange,
+      locateChangeById,
+      focusLevelView
+    });
+  }
+
+  logSync("RevitSync Hub V2 整合版初始化完成（V2 介面 + 1:1 Three.js/web-ifc + 業主變更追蹤）");
 })();
