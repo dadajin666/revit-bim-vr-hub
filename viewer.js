@@ -1,5 +1,5 @@
 function setupViewer(h) {
-  const { $, state: s, esc, project, setLevel, selectElement, requestRender } = h;
+  const { $, state: s, esc, t, project, setLevel, selectElement, requestRender } = h;
   const bar = $("viewerBar"), space = $("space"), tour = $("tour");
   const route = () => [...(project().waypoints || [])].sort((a, b) => Number(b.level === "ALL") - Number(a.level === "ALL"));
 
@@ -14,20 +14,20 @@ function setupViewer(h) {
     const r = h.room, p = project(), el = p.elements.find(x => x.id === s.selectedId);
     const area = parseFloat(r?.area);
     space.innerHTML =
-      "<strong>Levels & Spaces</strong>" +
-      '<select aria-label="Level" id="floorPick"><option value="ALL">All Levels</option>' +
+      "<strong>" + esc(t("vwLevelsSpaces")) + "</strong>" +
+      '<select aria-label="Level" id="floorPick"><option value="ALL">' + esc(t("vwAllLevels")) + "</option>" +
       p.levels.map(l => '<option value="' + esc(l.code) + '">' + esc(l.code + " " + l.name) + "</option>").join("") +
       "</select>" +
-      '<select id="roomPick" aria-label="Space"><option value="">Select Space</option>' +
+      '<select id="roomPick" aria-label="Space"><option value="">' + esc(t("vwSelectSpace")) + "</option>" +
       (p.rooms || []).map((x, i) => s.activeLevel === "ALL" || x.level === s.activeLevel ? '<option value="' + i + '">' + esc(x.number + " " + x.name) + "</option>" : "").join("") +
       "</select><hr>" +
       (r
-        ? '<div class="hsmall">' + esc(r.level + " / " + r.number) + "</div><h2>" + esc(r.name) + '</h2><p class="area">' + esc(r.area || "Area N/A") + (Number.isFinite(area) ? " · " + (area * 10.7639).toFixed(0) + " sq ft" : "") + '</p><p class="hsmall">Floor: ' + esc(r.floorMaterial || "Specified in BIM") + "<br>Ceiling: " + esc(r.ceilingMaterial || "Specified in BIM") + '</p><button id="planRoom">Locate on Plan</button><button id="walkRoom">Enter VR Walk</button>'
-        : "<h2>" + esc(s.activeLevel === "ALL" ? "Full Building" : s.activeLevel) + "</h2><p>Select a storey or click any element in 3D / 2D to inspect parameters and record design revisions.</p>") +
+        ? '<div class="hsmall">' + esc(r.level + " / " + r.number) + "</div><h2>" + esc(r.name) + '</h2><p class="area">' + esc(r.area || "Area N/A") + (Number.isFinite(area) ? " · " + (area * 10.7639).toFixed(0) + " sq ft" : "") + '</p><p class="hsmall">' + esc(t("vwFloorLabel")) + esc(r.floorMaterial || "BIM") + "<br>" + esc(t("vwCeilingLabel")) + esc(r.ceilingMaterial || "BIM") + '</p><button id="planRoom">' + esc(t("vwLocatePlan")) + '</button><button id="walkRoom">' + esc(t("vwEnterVr")) + "</button>"
+        : "<h2>" + esc(s.activeLevel === "ALL" ? t("vwFullBuilding") : s.activeLevel) + "</h2><p>" + esc(t("vwSpaceEmptyHint")) + "</p>") +
       (el
-        ? '<hr><div class="hsmall">Selected · ' + esc(el.level) + "</div><strong>" + esc(el.name) + "</strong><p>" + esc(el.material || "Material N/A") + '</p><button class="primary" id="ownerEditEl">Edit Element (Track Revision)</button><button id="clearEl">Clear Selection</button>'
+        ? '<hr><div class="hsmall">' + esc(t("vwSelectedPrefix")) + esc(el.level) + "</div><strong>" + esc(el.name) + "</strong><p>" + esc(el.material || "Material N/A") + '</p><button class="primary" id="ownerEditEl">' + esc(t("vwEditTrack")) + '</button><button id="clearEl">' + esc(t("vwClearSel")) + "</button>"
         : "") +
-      '<hr><button class="primary" id="pin">Pin Review Note</button><button data-go="changes">Revision Log (' + (s.changeLogs || []).length + ')</button><button data-go="reviews">Design Reviews</button>';
+      '<hr><button class="primary" id="pin">' + esc(t("vwPinNote")) + '</button><button data-go="changes">' + esc(t("nav_changes")) + " (" + (s.changeLogs || []).length + ')</button><button data-go="reviews">' + esc(t("nav_reviews")) + "</button>";
 
     $("floorPick").value = s.activeLevel;
     $("roomPick").value = r ? String((p.rooms || []).indexOf(r)) : "";
@@ -72,12 +72,12 @@ function setupViewer(h) {
     const start = performance.now();
     function draw(now) {
       if (token !== animation || s.layout !== "3d" || h.page !== "model") return;
-      const t = Math.min(1, Math.max(0, (now - start) / 480));
-      const mix = (a, b) => a + (b - a) * t * t * (3 - 2 * t);
+      const tNorm = Math.min(1, Math.max(0, (now - start) / 480));
+      const mix = (a, b) => a + (b - a) * tNorm * tNorm * (3 - 2 * tNorm);
       s.cam3d.target = destination.target.map((v, i) => mix(initial.target[i], v));
       s.cam3d.dist = mix(initial.dist, destination.dist);
       requestRender("3d");
-      if (t < 1) requestAnimationFrame(draw);
+      if (tNorm < 1) requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
   }
@@ -111,10 +111,10 @@ function setupViewer(h) {
     Object.assign(s.cam3d, { target: [0, (project().levels.find(l => l.code === wp.level)?.elevation ?? 3) + 1.5, 0] }, wp.cam3d);
     Object.assign(s.cam2d, { x: s.vr.x, z: s.vr.z });
     tour.innerHTML =
-      '<button id="prevStop" ' + (i ? "" : "disabled") + '>← Previous</button>' +
+      '<button id="prevStop" ' + (i ? "" : "disabled") + ">" + esc(t("vwPrevStop")) + "</button>" +
       '<div class="hfill"><b>' + (i + 1) + " / " + stops.length + " · " + esc(wp.name) + '</b><div class="hsmall">' + esc(wp.desc) + "</div></div>" +
-      '<button id="endTour">Free Explore</button>' +
-      '<button class="primary" id="nextStop">' + (i === stops.length - 1 ? "Finish Tour" : "Next Stop →") + "</button>";
+      '<button id="endTour">' + esc(t("vwFreeExplore")) + "</button>" +
+      '<button class="primary" id="nextStop">' + esc(i === stops.length - 1 ? t("vwFinishTour") : t("vwNextStop")) + "</button>";
     $("prevStop").onclick = () => step(i - 1);
     $("nextStop").onclick = () => i === stops.length - 1 ? h.go("home") : step(i + 1);
     $("endTour").onclick = () => h.go("model");
@@ -142,10 +142,10 @@ function setupViewer(h) {
     space.hidden = !h.simple;
     tour.hidden = !touring;
     bar.innerHTML =
-      '<button data-go="home">← Overview</button><strong>' + (h.simple ? "Client View" : "Studio Mode") + '</strong><div class="hfill"></div>' +
-      (h.simple ? '<button data-view="3d">3D</button><button data-view="tri">Tri-View</button><button data-view="dual">Dual</button><button data-view="2d">Plan</button><button data-view="vr">VR</button><button id="toggleInfo">Space Info</button>' : "") +
-      '<button id="barImportBtn">Import Revit / IFC</button>' +
-      '<button id="switchMode">' + (h.simple ? "Studio Mode" : "Client View") + '</button><button id="full">Fullscreen</button>';
+      '<button data-go="home">' + esc(t("vwBackOverview")) + "</button><strong>" + esc(h.simple ? t("vwClientView") : t("vwStudioMode")) + '</strong><div class="hfill"></div>' +
+      (h.simple ? '<button data-view="3d">3D</button><button data-view="tri">' + esc(t("vwTri")) + '</button><button data-view="dual">' + esc(t("vwDual")) + '</button><button data-view="2d">' + esc(t("vwPlan")) + '</button><button data-view="vr">VR</button><button id="toggleInfo">' + esc(t("vwSpaceInfo")) + "</button>" : "") +
+      '<button id="barImportBtn">' + esc(t("headerImport")) + "</button>" +
+      '<button id="switchMode">' + esc(h.simple ? t("vwStudioMode") : t("vwClientView")) + '</button><button id="full">' + esc(t("vwFullscreen")) + "</button>";
     bar.querySelectorAll("[data-view]").forEach(b => { b.onclick = () => layout(b.dataset.view); });
     $("barImportBtn").onclick = () => h.openImportModal();
     $("switchMode").onclick = () => { h.simple = !h.simple; h.go("model"); };

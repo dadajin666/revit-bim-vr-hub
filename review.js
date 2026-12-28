@@ -1,5 +1,5 @@
 function setupReview(h) {
-  const { $, project, esc, state: s } = h;
+  const { $, project, esc, t, state: s } = h;
   let key;
 
   h.restore = () => {
@@ -18,13 +18,13 @@ function setupReview(h) {
   h.save = x => {
     x.updated = Date.now();
     try {
-      localStorage.setItem(key, JSON.stringify((project().issues || []).filter(t => t.updated)));
+      localStorage.setItem(key, JSON.stringify((project().issues || []).filter(item => item.updated)));
       h.flash("Saved to local browser storage");
     } catch {
       h.flash("Local storage quota reached; export JSON to preserve records.");
     }
     h.renderIssues();
-    $("alerts").textContent = "Open Issues · " + (project().issues || []).filter(t => t.status !== "Resolved").length;
+    $("alerts").textContent = t("openIssuesPrefix") + (project().issues || []).filter(item => item.status !== "Resolved").length;
   };
 
   h.meta = x =>
@@ -39,26 +39,26 @@ function setupReview(h) {
   h.reviews = (expanded = -1) => {
     const list = project().issues || [];
     $("sheet").innerHTML =
-      '<div class="hrow"><h1 class="hfill">Design Reviews</h1><button data-go="changes">Revision Log</button><button data-go="export">Export JSON</button><button class="primary" data-go="model">Annotate in Model</button></div>' +
-      '<p class="hsmall">Reviews persist locally. Replies and status updates are automatically recorded in the Client Revision Log.</p>' +
+      '<div class="hrow"><h1 class="hfill">' + esc(t("revTitle")) + '</h1><button data-go="changes">' + esc(t("nav_changes")) + '</button><button data-go="export">' + esc(t("chgExportJson")) + '</button><button class="primary" data-go="model">' + esc(t("revAnnotate")) + "</button></div>" +
+      '<p class="hsmall">' + esc(t("revSub")) + "</p>" +
       '<div class="hlist">' +
       (list.map((x, i) =>
         '<details class="record" ' + (expanded === i ? "open" : "") + ">" +
           "<summary><span>" + esc(x.id) + "</span><strong>" + esc(x.title) + "</strong><span>" + esc(x.level) + "</span><b>" + esc(x.status || "Open") + "</b></summary>" +
           '<div class="discussion">' + h.meta(x) +
-            "<p>" + esc({ high: "High Priority", medium: "Medium Priority", low: "General Note" }[x.severity] || "Note") + "</p>" +
+            "<p>" + esc({ high: t("sev_high"), medium: t("sev_medium"), low: t("sev_low") }[x.severity] || t("sev_low")) + "</p>" +
             "<p>" + esc(x.desc) + "</p>" +
             (x.elementId ? "<p>Element " + esc(x.elementId) + "</p>" : "") +
             (x.replies || []).map(r => '<p class="reply">' + esc(r.author) + " · " + esc(r.text) + "</p>").join("") +
             '<form class="hrow" data-index="' + i + '">' +
-              '<button type="button" data-jump="' + i + '">Locate in Model ↗</button>' +
-              '<input aria-label="Reply to ' + esc(x.id) + '" class="hfill" required maxlength="800" placeholder="Add review reply">' +
-              "<button>Reply</button>" +
-              '<button type="button" data-close="' + i + '">' + (x.status === "Resolved" ? "Reopen" : "Resolve") + "</button>" +
+              '<button type="button" data-jump="' + i + '">' + esc(t("chgLocate")) + "</button>" +
+              '<input aria-label="Reply to ' + esc(x.id) + '" class="hfill" required maxlength="800" placeholder="' + esc(t("revReplyPlaceholder")) + '">' +
+              "<button>" + esc(t("revReplyBtn")) + "</button>" +
+              '<button type="button" data-close="' + i + '">' + esc(x.status === "Resolved" ? t("revReopen") : t("revResolve")) + "</button>" +
             "</form>" +
           "</div>" +
         "</details>"
-      ).join("") || "No review annotations recorded.") +
+      ).join("") || esc(t("revEmpty"))) +
       "</div>";
 
     if (expanded >= 0) $("sheet").querySelector("details[open] summary")?.focus({ preventScroll: true });

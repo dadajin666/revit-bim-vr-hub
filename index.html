@@ -18,7 +18,8 @@
         <button id="menu" aria-label="Toggle Navigation">☰</button>
         <strong id="projectLabel" class="hfill"></strong>
         <small id="release"></small>
-        <button id="btnHeaderImport" title="Inspect and import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON models">Import Revit / IFC</button>
+        <button id="btnLangToggle" class="lang-switch-btn" title="Switch English / 繁體中文">EN / 繁中</button>
+        <button id="btnHeaderImport" data-i18n="headerImport" title="Inspect and import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON models">Import Revit / IFC</button>
         <button id="alerts" data-go="reviews"></button>
         <button id="identity" title="Switch Stakeholder Role"></button>
       </header>
@@ -39,7 +40,7 @@
               </div>
               <div class="brand-text">
                 <span class="brand-title">REVITSYNC HUB</span>
-                <span class="brand-sub">BIM 3D · Floor Plan · VR Workspace</span>
+                <span class="brand-sub" data-i18n="ui_brandSub">BIM 3D · Floor Plan · VR Workspace</span>
               </div>
             </div>
 
@@ -58,23 +59,23 @@
                 <rect x="11" y="3" width="7" height="6" rx="1" />
                 <rect x="11" y="11" width="7" height="6" rx="1" />
               </svg>
-              <span>Tri-View</span>
+              <span data-i18n="ui_viewTri">Tri-View</span>
             </button>
             <button class="view-btn" data-layout="dual" title="Side-by-Side 3D Model & 2D Floor Plan">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
                 <rect x="2" y="3" width="7" height="14" rx="1" />
                 <rect x="11" y="3" width="7" height="14" rx="1" />
               </svg>
-              <span>2D + 3D</span>
+              <span data-i18n="ui_viewDual">2D + 3D</span>
             </button>
             <button class="view-btn" data-layout="3d" title="Full-Screen 3D BIM Model">
-              <span>3D Model</span>
+              <span data-i18n="ui_view3d">3D Model</span>
             </button>
             <button class="view-btn" data-layout="2d" title="Full-Screen 2D Architectural Plan">
-              <span>Floor Plan</span>
+              <span data-i18n="ui_view2d">Floor Plan</span>
             </button>
             <button class="view-btn" data-layout="vr" title="Full-Screen First-Person VR & Stereo SBS">
-              <span>VR Walk</span>
+              <span data-i18n="ui_viewVr">VR Walk</span>
             </button>
           </nav>
 
@@ -84,11 +85,11 @@
               <span class="status-dot simulated" id="bridgeStatusDot"></span>
               <span id="bridgeStatusText">Local Simulation</span>
             </button>
-            <button class="btn-outline" id="btnImportRevit" title="Import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON">
+            <button class="btn-outline" id="btnImportRevit" data-i18n="headerImport" title="Import Revit (.rvt/.rfa/.rte), 1:1 IFC (.ifc), or JSON">
               Import Revit / IFC
             </button>
             <input type="file" id="revitFileInput" accept=".rvt,.rfa,.rte,.ifc,.json" hidden />
-            <button class="btn-primary" id="btnExportReport" title="Export BIM Review & Client Revision Report">
+            <button class="btn-primary" id="btnExportReport" data-i18n="ui_exportReport" title="Export BIM Review & Client Revision Report">
               Export Report
             </button>
           </div>
@@ -99,7 +100,7 @@
           <!-- Left Panel: Project Browser & Layers -->
           <aside class="sidebar sidebar-left" id="leftSidebar">
             <div class="sidebar-header">
-              <h2>Project Browser</h2>
+              <h2 data-i18n="ui_projectBrowser">Project Browser</h2>
               <button class="icon-btn" id="toggleLeftSidebar" title="Collapse / Expand Sidebar">⟨</button>
             </div>
 
@@ -107,7 +108,7 @@
               <!-- Floor Level Selector -->
               <section class="panel-section">
                 <div class="section-title">
-                  <span>Levels</span>
+                  <span data-i18n="ui_levels">Levels</span>
                   <span class="badge-count" id="levelCountBadge">3 Floors</span>
                 </div>
                 <div class="level-list" id="levelList"></div>
@@ -116,39 +117,39 @@
               <!-- Revit Element Categories -->
               <section class="panel-section">
                 <div class="section-title">
-                  <span>Revit Categories</span>
-                  <button class="text-link" id="btnResetLayers">All</button>
+                  <span data-i18n="ui_categories">Revit Categories</span>
+                  <button class="text-link" id="btnResetLayers" data-i18n="ui_all">All</button>
                 </div>
                 <div class="layer-list" id="layerList">
                   <label class="layer-item">
                     <input type="checkbox" data-category="Wall" checked />
                     <span class="layer-swatch" style="background:#94a3b8"></span>
-                    <span class="layer-label">Walls & Partitions</span>
+                    <span class="layer-label" data-i18n="ui_catWall">Walls & Partitions</span>
                   </label>
                   <label class="layer-item">
                     <input type="checkbox" data-category="Column" checked />
                     <span class="layer-swatch" style="background:#475569"></span>
-                    <span class="layer-label">Columns & Beams</span>
+                    <span class="layer-label" data-i18n="ui_catColumn">Columns & Beams</span>
                   </label>
                   <label class="layer-item">
                     <input type="checkbox" data-category="Curtain" checked />
                     <span class="layer-swatch" style="background:#38bdf8"></span>
-                    <span class="layer-label">Curtain & Glazing</span>
+                    <span class="layer-label" data-i18n="ui_catCurtain">Curtain & Glazing</span>
                   </label>
                   <label class="layer-item">
                     <input type="checkbox" data-category="Floor" checked />
                     <span class="layer-swatch" style="background:#cbd5e1"></span>
-                    <span class="layer-label">Floors & Roofs</span>
+                    <span class="layer-label" data-i18n="ui_catFloor">Floors & Roofs</span>
                   </label>
                   <label class="layer-item">
                     <input type="checkbox" data-category="MEP" checked />
                     <span class="layer-swatch" style="background:#f59e0b"></span>
-                    <span class="layer-label">MEP Systems</span>
+                    <span class="layer-label" data-i18n="ui_catMep">MEP Systems</span>
                   </label>
                   <label class="layer-item">
                     <input type="checkbox" data-category="Furniture" checked />
                     <span class="layer-swatch" style="background:#10b981"></span>
-                    <span class="layer-label">Furniture & Fixtures</span>
+                    <span class="layer-label" data-i18n="ui_catFurniture">Furniture & Fixtures</span>
                   </label>
                 </div>
               </section>
@@ -156,7 +157,7 @@
               <!-- Synchronized Camera & VR Waypoints -->
               <section class="panel-section">
                 <div class="section-title">
-                  <span>Sync Viewpoints</span>
+                  <span data-i18n="ui_syncViewpoints">Sync Viewpoints</span>
                 </div>
                 <div class="waypoint-list" id="waypointList"></div>
               </section>
@@ -174,24 +175,24 @@
                 </div>
                 <div class="pane-controls">
                   <div class="segmented" id="renderModeGroup">
-                    <button class="seg-btn active" data-mode="shaded" title="Shaded Architectural View">Shaded</button>
-                    <button class="seg-btn" data-mode="xray" title="X-Ray Transparency">X-Ray</button>
-                    <button class="seg-btn" data-mode="wireframe" title="Wireframe Mode">Wire</button>
+                    <button class="seg-btn active" data-mode="shaded" data-i18n="ui_shaded" title="Shaded Architectural View">Shaded</button>
+                    <button class="seg-btn" data-mode="xray" data-i18n="ui_xray" title="X-Ray Transparency">X-Ray</button>
+                    <button class="seg-btn" data-mode="wireframe" data-i18n="ui_wire" title="Wireframe Mode">Wire</button>
                   </div>
                   <div class="section-cut-control" title="Horizontal Section Cut Elevation">
-                    <span>Section</span>
+                    <span data-i18n="ui_section">Section</span>
                     <input type="range" id="sectionCutSlider" min="1" max="12" step="0.2" value="12" />
                     <span id="sectionCutVal">Full</span>
                   </div>
-                  <button class="pane-btn" id="btn4dBuild" title="Toggle 4D Construction Sequencing Animation">4D Build</button>
-                  <button class="pane-btn" id="btnReset3dCam" title="Reset 3D Isometric Camera">Reset</button>
+                  <button class="pane-btn" id="btn4dBuild" data-i18n="ui_4dBuild" title="Toggle 4D Construction Sequencing Animation">4D Build</button>
+                  <button class="pane-btn" id="btnReset3dCam" data-i18n="ui_reset" title="Reset 3D Isometric Camera">Reset</button>
                 </div>
               </div>
               <div class="build4d-bar" id="build4dBar" hidden>
                 <button type="button" class="pane-btn" id="btn4dPlayToggle" title="Play or Pause 4D Sequencing">▶ Play</button>
                 <input type="range" id="build4dSlider" min="0" max="100" step="1" value="100" aria-label="4D Construction Progress" />
                 <span class="build4d-stage" id="build4dStageLabel">Handover 100%</span>
-                <button type="button" class="pane-btn" id="btn4dClose" title="Exit 4D Mode">Done</button>
+                <button type="button" class="pane-btn" id="btn4dClose" data-i18n="ui_done" title="Exit 4D Mode">Done</button>
               </div>
               <div class="canvas-wrap">
                 <canvas id="canvas3d"></canvas>
@@ -204,10 +205,10 @@
                 </div>
                 <div class="hud-overlay hud-top-right">
                   <div class="quick-cam-bar">
-                    <button class="hud-btn" data-preset="iso">Iso</button>
-                    <button class="hud-btn" data-preset="top">Top</button>
-                    <button class="hud-btn" data-preset="front">Front</button>
-                    <button class="hud-btn" data-preset="right">Side</button>
+                    <button class="hud-btn" data-preset="iso" data-i18n="ui_iso">Iso</button>
+                    <button class="hud-btn" data-preset="top" data-i18n="ui_top">Top</button>
+                    <button class="hud-btn" data-preset="front" data-i18n="ui_front">Front</button>
+                    <button class="hud-btn" data-preset="right" data-i18n="ui_side">Side</button>
                   </div>
                 </div>
               </div>
@@ -222,10 +223,10 @@
                   <span id="planLevelTitle">1F Grand Lobby & Gallery</span>
                 </div>
                 <div class="pane-controls">
-                  <button class="pane-btn active" id="btn2dTeleport" title="Click plan to teleport VR viewpoint">Teleport VR</button>
-                  <button class="pane-btn" id="btn2dMeasure" title="Measure distance between two points (m)">Measure</button>
-                  <button class="pane-btn" id="btn2dGrid" title="Toggle structural grid axes">Grid</button>
-                  <button class="pane-btn" id="btnReset2dCam" title="Fit floor plan to viewport">Fit</button>
+                  <button class="pane-btn active" id="btn2dTeleport" data-i18n="ui_teleportVr" title="Click plan to teleport VR viewpoint">Teleport VR</button>
+                  <button class="pane-btn" id="btn2dMeasure" data-i18n="ui_measure" title="Measure distance between two points (m)">Measure</button>
+                  <button class="pane-btn" id="btn2dGrid" data-i18n="ui_grid" title="Toggle structural grid axes">Grid</button>
+                  <button class="pane-btn" id="btnReset2dCam" data-i18n="ui_fit" title="Fit floor plan to viewport">Fit</button>
                 </div>
               </div>
               <div class="canvas-wrap">
@@ -243,19 +244,19 @@
               <div class="pane-header">
                 <div class="pane-title">
                   <span class="pane-tag tag-vr">VR VIEW</span>
-                  <span>First-Person</span>
+                  <span data-i18n="ui_firstPerson">First-Person</span>
                 </div>
                 <div class="pane-controls">
                   <div class="segmented" id="vrModeGroup">
-                    <button class="seg-btn active" data-vrmode="mono" title="Monoscopic Desktop Walkthrough">Mono</button>
-                    <button class="seg-btn" data-vrmode="stereo" title="Side-by-Side Stereoscopic VR">Stereo SBS</button>
+                    <button class="seg-btn active" data-vrmode="mono" data-i18n="ui_mono" title="Monoscopic Desktop Walkthrough">Mono</button>
+                    <button class="seg-btn" data-vrmode="stereo" data-i18n="ui_stereo" title="Side-by-Side Stereoscopic VR">Stereo SBS</button>
                   </div>
                   <select id="vrEyeHeight" class="pane-select" title="VR Eye Elevation">
                     <option value="1.65">1.65m Eye</option>
                     <option value="1.15">1.15m Accessible</option>
                     <option value="2.80">2.80m Ceiling</option>
                   </select>
-                  <button class="pane-btn" id="btnAddVrPin" title="Pin a design annotation at current VR sightline">Pin Issue</button>
+                  <button class="pane-btn" id="btnAddVrPin" data-i18n="ui_pinIssue" title="Pin a design annotation at current VR sightline">Pin Issue</button>
                 </div>
               </div>
               <div class="canvas-wrap vr-wrap">
@@ -281,10 +282,10 @@
           <!-- Right Panel (Studio Mode): Inspector, Revisions, Reviews & Revit Bridge -->
           <aside class="sidebar sidebar-right" id="rightSidebar">
             <div class="sidebar-tabs">
-              <button class="tab-btn active" data-tab="properties">Inspector</button>
-              <button class="tab-btn" data-tab="changes">Revisions <span class="tab-badge" id="changeCountBadge">0</span></button>
-              <button class="tab-btn" data-tab="issues">Reviews <span class="tab-badge" id="issueCountBadge">3</span></button>
-              <button class="tab-btn" data-tab="bridge">Revit API</button>
+              <button class="tab-btn active" data-tab="properties" data-i18n="ui_tabInspector">Inspector</button>
+              <button class="tab-btn" data-tab="changes"><span data-i18n="ui_tabRevisions">Revisions</span> <span class="tab-badge" id="changeCountBadge">0</span></button>
+              <button class="tab-btn" data-tab="issues"><span data-i18n="ui_tabReviews">Reviews</span> <span class="tab-badge" id="issueCountBadge">3</span></button>
+              <button class="tab-btn" data-tab="bridge" data-i18n="ui_tabApi">Revit API</button>
             </div>
 
             <div class="sidebar-scroll">
@@ -292,7 +293,7 @@
               <div class="tab-panel active" id="tab-properties">
                 <div id="noSelectionBox" class="empty-state">
                   <div class="empty-icon">⌖</div>
-                  <p>Select any element in the <strong>3D Model</strong> or <strong>2D Floor Plan</strong> to inspect Revit parameters or propose live client revisions.</p>
+                  <p data-i18n="ui_noSelHint">Select any element in the 3D Model or 2D Floor Plan to inspect Revit parameters or propose live client revisions.</p>
                 </div>
                 <div id="selectionDetails" hidden>
                   <div class="prop-hero">
@@ -305,25 +306,25 @@
                   </div>
 
                   <div class="prop-actions prop-actions-multi">
-                    <button class="btn-small-primary" id="btnFocusSelected">Focus All</button>
-                    <button class="btn-small-accent" id="btnToggleClientEdit">Edit Element</button>
-                    <button class="btn-small-danger" id="btnDeleteSelected" title="Remove element and log revision">Remove</button>
-                    <button class="btn-small-outline" id="btnClearSelection">Clear</button>
+                    <button class="btn-small-primary" id="btnFocusSelected" data-i18n="ui_focusAll">Focus All</button>
+                    <button class="btn-small-accent" id="btnToggleClientEdit" data-i18n="ui_editElement">Edit Element</button>
+                    <button class="btn-small-danger" id="btnDeleteSelected" data-i18n="ui_remove" title="Remove element and log revision">Remove</button>
+                    <button class="btn-small-outline" id="btnClearSelection" data-i18n="ui_clear">Clear</button>
                   </div>
 
                   <!-- Inline Client Modification Form -->
                   <form class="client-edit-card" id="clientEditForm" hidden>
                     <div class="edit-card-head">
-                      <span>Client Revision Editor</span>
-                      <span class="edit-hint">Tracks Before → After diff</span>
+                      <span data-i18n="ui_editCardTitle">Client Revision Editor</span>
+                      <span class="edit-hint" data-i18n="ui_editCardHint">Tracks Before → After diff</span>
                     </div>
                     <div class="form-group">
-                      <label for="editName">Element Name</label>
+                      <label for="editName" data-i18n="ui_lblName">Element Name</label>
                       <input type="text" id="editName" required />
                     </div>
                     <div class="form-row">
                       <div class="form-group">
-                        <label for="editMaterial">Finish / Material</label>
+                        <label for="editMaterial" data-i18n="ui_lblMaterial">Finish / Material</label>
                         <input type="text" id="editMaterial" list="materialSuggestions" />
                         <datalist id="materialSuggestions">
                           <option value="Nero Marquina Marble"></option>
@@ -336,7 +337,7 @@
                         </datalist>
                       </div>
                       <div class="form-group">
-                        <label for="editColor">Surface Swatch</label>
+                        <label for="editColor" data-i18n="ui_lblColor">Surface Swatch</label>
                         <div class="color-input-wrap">
                           <input type="color" id="editColor" />
                           <span id="editColorHex">#94a3b8</span>
@@ -368,12 +369,12 @@
                       </div>
                     </div>
                     <div class="form-group">
-                      <label for="editReason">Revision Rationale</label>
+                      <label for="editReason" data-i18n="ui_lblReason">Revision Rationale</label>
                       <input type="text" id="editReason" placeholder="e.g. Upgrade lobby counter finish to dark stone" />
                     </div>
                     <div class="edit-form-actions">
-                      <button type="button" class="btn-small-outline" id="btnCancelClientEdit">Cancel</button>
-                      <button type="submit" class="btn-small-primary">Apply & Record</button>
+                      <button type="button" class="btn-small-outline" id="btnCancelClientEdit" data-i18n="ui_cancel">Cancel</button>
+                      <button type="submit" class="btn-small-primary" data-i18n="ui_applyRecord">Apply & Record</button>
                     </div>
                   </form>
 
@@ -385,8 +386,8 @@
               <div class="tab-panel" id="tab-changes">
                 <div class="actor-card">
                   <div class="actor-row">
-                    <label class="field-label" for="actorRoleSelect">Active Stakeholder</label>
-                    <span class="autosave-pill" id="autosavePill">Auto-Saved</span>
+                    <label class="field-label" for="actorRoleSelect" data-i18n="ui_activeStakeholder">Active Stakeholder</label>
+                    <span class="autosave-pill" id="autosavePill" data-i18n="ui_autoSaved">Auto-Saved</span>
                   </div>
                   <div class="actor-inputs">
                     <select id="actorRoleSelect" title="Select stakeholder role">
@@ -400,10 +401,10 @@
                 </div>
 
                 <div class="change-stats" id="changeStats">
-                  <div class="stat-chip"><strong id="statTotalChanges">0</strong><span>Total</span></div>
-                  <div class="stat-chip"><strong id="statElemChanges">0</strong><span>Elements</span></div>
-                  <div class="stat-chip"><strong id="statIssueChanges">0</strong><span>Notes</span></div>
-                  <div class="stat-chip"><strong id="statImportChanges">0</strong><span>Imports</span></div>
+                  <div class="stat-chip"><strong id="statTotalChanges">0</strong><span data-i18n="ui_statTotal">Total</span></div>
+                  <div class="stat-chip"><strong id="statElemChanges">0</strong><span data-i18n="ui_statElements">Elements</span></div>
+                  <div class="stat-chip"><strong id="statIssueChanges">0</strong><span data-i18n="ui_statNotes">Notes</span></div>
+                  <div class="stat-chip"><strong id="statImportChanges">0</strong><span data-i18n="ui_statImports">Imports</span></div>
                 </div>
 
                 <div class="change-toolbar">
@@ -413,15 +414,15 @@
                     <option value="issue">Reviews & Requests</option>
                     <option value="import">Model Imports</option>
                   </select>
-                  <button class="btn-small-primary" id="btnAddManualChange">+ Log Request</button>
+                  <button class="btn-small-primary" id="btnAddManualChange" data-i18n="ui_logRequest">+ Log Request</button>
                 </div>
 
                 <div class="change-list" id="changeLogList"></div>
 
                 <div class="change-footer-actions">
-                  <button class="btn-small-outline" id="btnExportChangesCsv" title="Export Excel-ready CSV audit schedule">Export CSV</button>
-                  <button class="btn-small-outline" id="btnExportChangesJson" title="Export full JSON revision log">Export JSON</button>
-                  <button class="btn-small-danger-outline" id="btnResetProjectData" title="Reset local cache to default model">Reset</button>
+                  <button class="btn-small-outline" id="btnExportChangesCsv" data-i18n="ui_exportCsvShort" title="Export Excel-ready CSV audit schedule">Export CSV</button>
+                  <button class="btn-small-outline" id="btnExportChangesJson" data-i18n="ui_exportJsonShort" title="Export full JSON revision log">Export JSON</button>
+                  <button class="btn-small-danger-outline" id="btnResetProjectData" data-i18n="ui_reset" title="Reset local cache to default model">Reset</button>
                 </div>
               </div>
 
@@ -429,7 +430,7 @@
               <div class="tab-panel" id="tab-issues">
                 <div class="panel-section-inline">
                   <p class="helper-text">Spatial annotations pinned during VR or plan reviews. Click any entry to focus all three viewports.</p>
-                  <button class="btn-outline full-width" id="btnNewIssueModal">+ New Design Annotation</button>
+                  <button class="btn-outline full-width" id="btnNewIssueModal" data-i18n="ui_newAnnotation">+ New Design Annotation</button>
                 </div>
                 <div class="issue-list" id="issueList"></div>
               </div>
@@ -532,24 +533,24 @@
   <div class="modal-backdrop" id="importModal" hidden>
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h3>Revit / IFC 1:1 Ingestion Center</h3>
+        <h3 data-i18n="ui_importModalTitle">Revit / IFC 1:1 Ingestion Center</h3>
         <button class="icon-btn" id="closeImportModal">✕</button>
       </div>
       <div class="modal-body">
         <div class="dropzone-box" id="importDropzone">
-          <div class="dropzone-title">Drop Revit or IFC file here, or browse from disk</div>
+          <div class="dropzone-title" data-i18n="ui_dropTitle">Drop Revit or IFC file here, or browse from disk</div>
           <div class="dropzone-sub">
             Supports <code>.ifc</code> (Three.js + web-ifc 1:1 true geometry), <code>.rvt</code> / <code>.rfa</code> / <code>.rte</code> (OLE2 verification & embedded thumbnail), and <code>.json</code>
           </div>
-          <button type="button" class="btn-small-primary" id="btnChooseRevitFile">Select Local File</button>
+          <button type="button" class="btn-small-primary" id="btnChooseRevitFile" data-i18n="ui_selectLocal">Select Local File</button>
         </div>
 
         <div id="importResultBox" class="import-result-box" hidden></div>
         <div id="currentFileMetaBox" class="current-file-meta" hidden></div>
       </div>
       <div class="modal-footer modal-footer-padded">
-        <button type="button" class="btn-outline" id="cancelImportModal">Close</button>
-        <button type="button" class="btn-primary" id="btnConfirmImport" hidden>Confirm & Load into Workspace</button>
+        <button type="button" class="btn-outline" id="cancelImportModal" data-i18n="ui_close">Close</button>
+        <button type="button" class="btn-primary" id="btnConfirmImport" data-i18n="ui_confirmLoad" hidden>Confirm & Load into Workspace</button>
       </div>
     </div>
   </div>
@@ -600,6 +601,7 @@
   </div>
 
   <script src="data.js"></script>
+  <script src="i18n.js"></script>
   <script type="module" src="ifcWebEngine.js"></script>
   <script src="revitParser.js"></script>
   <script src="constructionStage.js"></script>

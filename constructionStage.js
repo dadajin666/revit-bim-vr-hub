@@ -142,13 +142,20 @@
       if (force || idx !== this.lastReportedStage || Math.abs(pct - this.lastReportedPct) >= 2) {
         this.lastReportedStage = idx;
         this.lastReportedPct = pct;
+        const base = STAGES[idx];
+        const t = window.I18N ? window.I18N.t : (k => k);
+        const localizedStage = {
+          ...base,
+          label: window.I18N ? t(`stage_${base.key}_label`) : base.label,
+          desc: window.I18N ? t(`stage_${base.key}_desc`) : base.desc
+        };
         this.onStateChange({
           mode: this.mode,
           playing: this.playing,
           progress: this.progress,
           percent: pct,
           stageIndex: idx,
-          stage: STAGES[idx]
+          stage: localizedStage
         });
       }
     }
