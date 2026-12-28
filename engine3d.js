@@ -130,11 +130,20 @@
     }
 
     getFilteredElements(state) {
-      const { project, activeLevel, visibleCategories, sectionCutY } = state;
+      const { project, activeLevel, visibleCategories, sectionCutY, build4d } = state;
+      const levels = project.levels || [];
+      const totalSlots = Math.max(1, levels.length) * 6 + 0.5;
+      const catOrder = { Floor: 0, Column: 1, Wall: 2, Curtain: 3, MEP: 4, Furniture: 5 };
       return project.elements.filter((el) => {
         if (activeLevel !== "ALL" && el.level !== activeLevel) return false;
         if (!visibleCategories[el.category]) return false;
         if (el.box[1] >= sectionCutY) return false;
+        if (build4d && build4d.enabled) {
+          const lvlIdx = Math.max(0, levels.findIndex(l => l.code === el.level));
+          const isRoof = (el.revitCategory || "").includes("Roof") || (el.name || "").includes("屋頂");
+          const slot = isRoof ? (levels.length * 6) : (lvlIdx * 6 + (catOrder[el.category] ?? 3));
+          if (slot / totalSlots > build4d.progress) return false;
+        }
         return true;
       });
     }

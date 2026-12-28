@@ -151,3 +151,137 @@ body{background:var(--paper);font-size:14px}
 .desk-change-diffs{display:flex;flex-direction:column;gap:5px;background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:10px 12px;margin:8px 0}
 .desk-change-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 
+/* ================= PORSCHE-INSPIRED ENTRY STAGE & ROLE GALLERY ================= */
+#entry{display:block!important;height:100dvh;overflow-y:auto;overflow-x:hidden;background:#0a0b0e;color:#ffffff;scroll-behavior:smooth}
+.p-hero{position:relative;height:100dvh;min-height:600px;width:100%;overflow:hidden;background:#0a0b0e;display:flex;flex-direction:column;justify-content:space-between}
+.p-hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+
+/* Minimal 3-Slot Transparent Top Header */
+.p-nav{position:relative;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:22px clamp(20px,3.6vw,52px);gap:12px}
+.p-nav-left{display:flex;align-items:center;gap:12px}
+.p-nav-right{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.p-nav-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent!important;background:transparent!important;color:#ffffff!important;padding:8px 12px!important;border-radius:4px!important;font-size:14px;font-weight:500;cursor:pointer;transition:background .18s ease,border-color .18s ease}
+.p-nav-btn:hover{background:rgba(255,255,255,.12)!important;color:#ffffff!important}
+.p-nav-btn svg{width:18px;height:18px;flex:none}
+.p-wordmark{font-size:clamp(14px,1.35vw,19px);font-weight:700;letter-spacing:.34em;text-transform:uppercase;color:#ffffff;text-align:center;user-select:none}
+
+/* Lower-Left Hero Copy & Animation Mode Switcher */
+.p-hero-footer{position:relative;z-index:5;padding:0 clamp(20px,3.6vw,52px) clamp(42px,5.4vh,58px);display:flex;flex-direction:column;gap:18px;pointer-events:none}
+.p-hero-main{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.p-hero-copy{max-width:560px;pointer-events:auto}
+.p-hero-copy h1{font-size:clamp(34px,4.4vw,66px);font-weight:500;line-height:1.08;letter-spacing:-.035em;color:#ffffff;margin:0 0 12px;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+.p-hero-sub{font-size:clamp(14px,1.15vw,16px);color:rgba(248,250,252,.92);line-height:1.55;margin:0 0 22px;max-width:50ch;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.p-hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.p-btn-glass{background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.45)!important;color:#ffffff!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 24px!important;border-radius:4px!important;font-size:14px;font-weight:500;transition:background .18s ease,border-color .18s ease}
+.p-btn-glass:hover{background:rgba(255,255,255,.24)!important;border-color:#ffffff!important;color:#ffffff!important}
+.p-btn-solid{background:#ffffff!important;border:1px solid #ffffff!important;color:#0a0b0e!important;padding:12px 24px!important;border-radius:4px!important;font-size:14px;font-weight:600;transition:opacity .18s ease}
+.p-btn-solid:hover{background:#eceef2!important;color:#0a0b0e!important}
+
+/* Bottom Animation Controls Dock */
+.p-stage-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);pointer-events:auto}
+.p-anim-tabs{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.p-anim-pill{border:1px solid rgba(255,255,255,.22)!important;background:rgba(16,18,24,.55)!important;color:rgba(255,255,255,.84)!important;backdrop-filter:blur(8px);padding:7px 14px!important;border-radius:4px!important;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:7px;transition:all .18s ease}
+.p-anim-pill svg{width:15px;height:15px}
+.p-anim-pill:hover{background:rgba(255,255,255,.14)!important;color:#ffffff!important;border-color:rgba(255,255,255,.5)!important}
+.p-anim-pill[aria-pressed="true"]{background:#ffffff!important;color:#0a0b0e!important;border-color:#ffffff!important;font-weight:600}
+
+.p-stage-phases{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.p-phase-step{border:0!important;background:transparent!important;color:rgba(255,255,255,.52)!important;padding:5px 8px!important;font-size:12px!important;border-radius:3px!important;transition:color .16s ease,background .16s ease}
+.p-phase-step:hover{color:#ffffff!important;background:rgba(255,255,255,.1)!important}
+.p-phase-step.active{color:#ffffff!important;background:rgba(255,255,255,.16)!important;font-weight:600}
+
+.p-playback-wrap{display:flex;align-items:center;gap:10px}
+.p-pct-label{font-family:var(--font-mono);font-size:12px;color:rgba(255,255,255,.78);font-variant-numeric:tabular-nums;min-width:42px;text-align:right}
+.p-circle-btn{width:40px;height:40px;padding:0!important;border-radius:50%!important;border:1px solid rgba(255,255,255,.32)!important;background:rgba(14,16,22,.62)!important;color:#ffffff!important;backdrop-filter:blur(8px);display:inline-flex;align-items:center;justify-content:center;transition:background .18s ease,border-color .18s ease}
+.p-circle-btn:hover{background:rgba(255,255,255,.2)!important;border-color:#ffffff!important;color:#ffffff!important}
+.p-circle-btn svg{width:16px;height:16px}
+
+.p-scroll-cue{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;pointer-events:auto;border:0!important;background:transparent!important;color:rgba(255,255,255,.68)!important;padding:4px 8px!important;display:inline-flex;align-items:center;justify-content:center}
+.p-scroll-cue:hover{color:#ffffff!important;background:transparent!important}
+.p-scroll-cue svg{width:18px;height:18px}
+
+/* Section 2: Clean White-to-Obsidian Porsche Role Gallery (zero contrast overlap at any width) */
+.p-roles-band{background:#0b0c10}
+.p-roles-head-band{background:#ffffff;padding:clamp(44px,6.5vh,78px) clamp(20px,4.5vw,72px) clamp(32px,4.5vh,52px)}
+.p-roles-grid-band{background:#0b0c10;padding:clamp(36px,5.5vh,64px) clamp(20px,4.5vw,72px) clamp(56px,8vh,92px)}
+.p-roles-inner{max-width:1280px;margin:0 auto}
+.p-roles-head{text-align:center;margin:0 auto}
+.p-roles-head h2{font-size:clamp(28px,3.2vw,46px);font-weight:500;letter-spacing:-.03em;color:#0f1115;margin:0 0 12px}
+.p-roles-head p{font-size:15px;color:#4a4e57;max-width:58ch;margin:0 auto;line-height:1.6}
+
+.p-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.p-role-card{position:relative;border-radius:14px;overflow:hidden;min-height:310px;background:#151821;border:1px solid rgba(255,255,255,.1);cursor:pointer;text-align:left;padding:0!important;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .22s ease}
+.p-role-card:hover{border-color:rgba(255,255,255,.42)}
+.p-role-visual{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.p-role-visual svg{width:100%;height:100%;transition:transform .55s cubic-bezier(.16,1,.3,1)}
+.p-role-card:hover .p-role-visual svg{transform:scale(1.045)}
+.p-role-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,12,16,.24) 0%,rgba(11,12,16,.38) 46%,rgba(11,12,16,.92) 100%);pointer-events:none}
+.p-role-top{position:relative;z-index:2;padding:24px 26px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.p-role-en{font-size:13px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.86)}
+.p-role-entry-tag{font-size:12px;color:rgba(255,255,255,.72)}
+.p-role-bottom{position:relative;z-index:2;padding:0 26px 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.p-role-info{min-width:0}
+.p-role-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.p-role-tag{font-size:11.5px;font-weight:500;color:#ffffff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);padding:3px 9px;border-radius:4px}
+.p-role-info h3{font-size:clamp(24px,2.1vw,32px);font-weight:500;color:#ffffff;margin:0 0 6px;letter-spacing:-.02em}
+.p-role-info p{font-size:13.5px;color:rgba(255,255,255,.78);line-height:1.5;margin:0;max-width:44ch}
+.p-role-arrow{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.36);background:rgba(255,255,255,.1);color:#ffffff;display:flex;align-items:center;justify-content:center;transition:background .18s ease,border-color .18s ease,transform .2s cubic-bezier(.16,1,.3,1)}
+.p-role-card:hover .p-role-arrow{background:#ffffff;color:#0a0b0e;border-color:#ffffff;transform:translateX(3px)}
+.p-role-arrow svg{width:18px;height:18px}
+
+/* Section 3: Light Band for Quick Direct Import & Specs */
+.p-import-band{background:#ffffff;color:#0f1115;padding:clamp(44px,6vh,76px) clamp(20px,4.5vw,72px)}
+.p-import-inner{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:1.15fr 1fr;gap:36px;align-items:center}
+.p-import-inner h2{font-size:clamp(24px,2.6vw,38px);font-weight:500;letter-spacing:-.03em;margin:0 0 12px;color:#0f1115}
+.p-import-inner p{font-size:15px;color:#4e525c;line-height:1.65;margin:0 0 22px;max-width:54ch}
+.p-btn-black{background:#0f1115!important;border:1px solid #0f1115!important;color:#ffffff!important;padding:12px 24px!important;border-radius:4px!important;font-size:14px;font-weight:600}
+.p-btn-black:hover{background:#2b2f38!important;color:#ffffff!important}
+.p-spec-box{background:#f1f2f4;border-radius:12px;padding:24px 28px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.p-spec-item strong{display:block;font-size:24px;font-weight:600;color:#0f1115;font-variant-numeric:tabular-nums;margin-bottom:4px}
+.p-spec-item span{font-size:13px;color:#525660}
+
+/* Porsche Split-Pane Frosted Navigation Drawer */
+.p-drawer-backdrop[hidden]{display:none!important}
+.p-drawer-backdrop{position:fixed;inset:0;z-index:180;background:rgba(10,11,14,.52);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:stretch}
+.p-drawer-panel{width:min(820px,88vw);background:#ffffff;color:#0f1115;display:grid;grid-template-columns:280px 1fr;box-shadow:0 24px 64px rgba(0,0,0,.35);animation:pDrawerIn .28s cubic-bezier(.16,1,.3,1)}
+@keyframes pDrawerIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:none}}
+.p-drawer-left{background:#ffffff;padding:34px 20px;display:flex;flex-direction:column;gap:6px}
+.p-drawer-right{background:#f1f2f4;padding:34px 32px;overflow-y:auto}
+.p-drawer-cat{display:flex;align-items:center;justify-content:space-between;width:100%;border:0!important;background:transparent!important;color:#0f1115!important;padding:12px 14px!important;border-radius:6px!important;font-size:15px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s ease}
+.p-drawer-cat:hover,.p-drawer-cat.active{background:#e7e9ed!important;color:#0f1115!important}
+.p-drawer-cat svg{width:16px;height:16px;color:#666b75}
+.p-drawer-close{margin:20px 0 0 18px;width:44px;height:44px;border-radius:50%!important;border:1px solid rgba(255,255,255,.32)!important;background:rgba(15,17,21,.64)!important;color:#ffffff!important;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;backdrop-filter:blur(8px)}
+.p-drawer-close:hover{background:#ffffff!important;color:#0f1115!important}
+.p-drawer-right h3{font-size:18px;font-weight:600;margin:0 0 16px;color:#0f1115}
+.p-drawer-list{display:flex;flex-direction:column;gap:10px}
+.p-drawer-action{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:1px solid #dfe2e7!important;background:#ffffff!important;color:#0f1115!important;padding:14px 16px!important;border-radius:8px!important;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.p-drawer-action:hover{border-color:#0f1115!important;background:#fafbfc!important}
+.p-drawer-action strong{display:block;font-size:14.5px;margin-bottom:2px}
+.p-drawer-action span{font-size:12.5px;color:#5b606b}
+
+/* In-Workspace 4D Construction Scrubber Bar */
+.build4d-bar[hidden]{display:none!important}
+.build4d-bar{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#14171f;color:#f8fafc;border-bottom:1px solid #2b313f;font-size:12px;flex-shrink:0}
+.build4d-bar .pane-btn{background:#232836;color:#f8fafc;border-color:#3a4256}
+.build4d-bar .pane-btn:hover{background:#32394c}
+.build4d-bar input[type="range"]{flex:1;min-width:90px;accent-color:#ffffff}
+.build4d-stage{font-family:var(--font-mono);font-size:11.5px;color:#e2e8f0;white-space:nowrap}
+
+@media(prefers-reduced-motion:reduce){
+  .p-role-visual svg,.p-role-arrow,.p-drawer-panel{transition:none!important;animation:none!important}
+  #entry{scroll-behavior:auto}
+}
+@media(max-width:900px){
+  .p-nav{padding:14px 16px}
+  .p-wordmark{font-size:13px;letter-spacing:.22em}
+  .p-role-grid{grid-template-columns:1fr}
+  .p-role-card{min-height:240px}
+  .p-import-inner{grid-template-columns:1fr}
+  .p-drawer-panel{grid-template-columns:1fr;width:90vw}
+  .p-drawer-left{padding:20px 16px;border-bottom:1px solid #e2e5ea}
+  .p-drawer-right{padding:20px 16px}
+  .p-drawer-close{position:fixed;top:14px;right:14px;margin:0}
+  .p-stage-phases{display:none}
+}
+
+

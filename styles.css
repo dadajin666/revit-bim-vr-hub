@@ -814,13 +814,13 @@ html, body {
 }
 
 .dpad-btn {
-  width: 24px;
-  height: 22px;
+  width: 22px;
+  height: 19px;
   border: 1px solid rgba(148, 163, 184, 0.3);
   background: rgba(30, 41, 59, 0.85);
   color: #f8fafc;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 9.5px;
   cursor: pointer;
   display: flex;
   align-items: center;

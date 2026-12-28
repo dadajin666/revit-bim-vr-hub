@@ -187,8 +187,15 @@
                     <input type="range" id="sectionCutSlider" min="1" max="12" step="0.2" value="12" />
                     <span id="sectionCutVal">全高</span>
                   </div>
+                  <button class="pane-btn" id="btn4dBuild" title="切換 4D 建築逐層施工模擬動畫（支援真實 IFC 模型）">4D 施工</button>
                   <button class="pane-btn" id="btnReset3dCam" title="重設 3D 等角視角">重設</button>
                 </div>
+              </div>
+              <div class="build4d-bar" id="build4dBar" hidden>
+                <button type="button" class="pane-btn" id="btn4dPlayToggle" title="播放或暫停施工動畫">▶ 播放</button>
+                <input type="range" id="build4dSlider" min="0" max="100" step="1" value="100" aria-label="4D 施工進度" />
+                <span class="build4d-stage" id="build4dStageLabel">完工狀態 100%</span>
+                <button type="button" class="pane-btn" id="btn4dClose" title="結束 4D 施工模式並顯示全部構件">完成</button>
               </div>
               <div class="canvas-wrap">
                 <canvas id="canvas3d"></canvas>
@@ -614,6 +621,7 @@
   <script src="data.js"></script>
   <script type="module" src="ifcWebEngine.js"></script>
   <script src="revitParser.js"></script>
+  <script src="constructionStage.js"></script>
   <script src="engine3d.js"></script>
   <script src="engine2d.js"></script>
   <script src="axon.js"></script>

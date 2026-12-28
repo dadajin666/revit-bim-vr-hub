@@ -63,7 +63,7 @@ button:disabled{opacity:.5;cursor:default!important}
 #desk progress{width:100%;accent-color:var(--blue);margin:16px 0}
 .hbody .app-shell{height:auto;width:100%;min-height:0;flex:1}
 .hbody .topbar{height:auto;min-height:48px;padding:6px 12px;flex-wrap:wrap;gap:6px}
-.hbody .topbar-left,.simple .topbar,.simple .sidebar,.simple #pane3d .pane-controls> :not(#btnReset3dCam),.reader #btnImportJson,.reader #btnRevitBridge,.reader [data-tab=bridge],.reader #tab-bridge{display:none!important}
+.hbody .topbar-left,.simple .topbar,.simple .sidebar,.simple #pane3d .pane-controls> :not(#btnReset3dCam):not(#btn4dBuild),.reader #btnImportJson,.reader #btnRevitBridge,.reader [data-tab=bridge],.reader #tab-bridge{display:none!important}
 #space{overflow:auto;background:white;width:255px;flex:none;padding:18px}
 #space select,#space button{width:100%;margin-top:10px}
 #space h2{margin-top:12px}

@@ -85,7 +85,12 @@
     },
     vrMode: "mono", // mono | stereo
     ws: null,
-    sceneRevision: 0
+    sceneRevision: 0,
+    build4d: {
+      enabled: false,
+      playing: false,
+      progress: 1.0
+    }
   };
 
   let pendingImport = null;
@@ -1076,8 +1081,108 @@
     sectionSlider.value = String(maxVal);
     state.sectionCutY = maxVal;
     document.getElementById("sectionCutVal").textContent = "全高";
-    requestRender();
+    requestRender("all");
   });
+
+  // ================= WORKSPACE 4D CONSTRUCTION SIMULATION =================
+  const btn4dBuild = document.getElementById("btn4dBuild");
+  const build4dBar = document.getElementById("build4dBar");
+  const btn4dPlayToggle = document.getElementById("btn4dPlayToggle");
+  const build4dSlider = document.getElementById("build4dSlider");
+  const build4dStageLabel = document.getElementById("build4dStageLabel");
+  const btn4dClose = document.getElementById("btn4dClose");
+  let build4dTimer = null;
+
+  function update4dLabel() {
+    const pct = Math.round(state.build4d.progress * 100);
+    build4dSlider.value = String(pct);
+    const levels = state.project.levels || [];
+    const totalLvls = Math.max(1, levels.length);
+    const catNames = ["樓板澆置", "結構柱樑", "牆體圍護", "門窗帷幕", "機電管線", "室內精裝"];
+    if (pct >= 99) {
+      build4dStageLabel.textContent = "完工交付 100%";
+    } else {
+      const slot = Math.floor(state.build4d.progress * totalLvls * 6);
+      const lvlIdx = Math.min(totalLvls - 1, Math.floor(slot / 6));
+      const catIdx = slot % 6;
+      const lvCode = levels[lvlIdx]?.code || `${lvlIdx + 1}F`;
+      build4dStageLabel.textContent = `${lvCode} ${catNames[catIdx]} · ${pct}%`;
+    }
+    btn4dPlayToggle.textContent = state.build4d.playing ? "❚❚ 暫停" : "▶ 播放";
+  }
+
+  function stop4dLoop() {
+    state.build4d.playing = false;
+    clearInterval(build4dTimer);
+    build4dTimer = null;
+    update4dLabel();
+  }
+
+  function start4dLoop() {
+    if (state.build4d.progress >= 0.99) state.build4d.progress = 0.02;
+    state.build4d.enabled = true;
+    state.build4d.playing = true;
+    build4dBar.hidden = false;
+    btn4dBuild.classList.add("active");
+    clearInterval(build4dTimer);
+    build4dTimer = setInterval(() => {
+      state.build4d.progress += 0.014;
+      if (state.build4d.progress >= 1.0) {
+        state.build4d.progress = 1.0;
+        stop4dLoop();
+      }
+      update4dLabel();
+      requestRender("all");
+    }, 85);
+    update4dLabel();
+    requestRender("all");
+  }
+
+  function startWorkspace4D() {
+    state.build4d.progress = 0.02;
+    start4dLoop();
+    logSync("啟動工作區 4D 建築逐層施工模擬");
+  }
+
+  if (btn4dBuild) {
+    btn4dBuild.addEventListener("click", () => {
+      if (state.build4d.enabled) {
+        stop4dLoop();
+        state.build4d.enabled = false;
+        state.build4d.progress = 1.0;
+        build4dBar.hidden = true;
+        btn4dBuild.classList.remove("active");
+        requestRender("all");
+      } else {
+        startWorkspace4D();
+      }
+    });
+  }
+  if (btn4dPlayToggle) {
+    btn4dPlayToggle.addEventListener("click", () => {
+      if (state.build4d.playing) stop4dLoop();
+      else start4dLoop();
+    });
+  }
+  if (build4dSlider) {
+    build4dSlider.addEventListener("input", () => {
+      stop4dLoop();
+      state.build4d.enabled = true;
+      state.build4d.progress = parseFloat(build4dSlider.value) / 100;
+      update4dLabel();
+      requestRender("all");
+    });
+  }
+  if (btn4dClose) {
+    btn4dClose.addEventListener("click", () => {
+      stop4dLoop();
+      state.build4d.enabled = false;
+      state.build4d.progress = 1.0;
+      build4dBar.hidden = true;
+      btn4dBuild.classList.remove("active");
+      requestRender("all");
+    });
+  }
 
   let drag3d = null;
   canvas3d.addEventListener("contextmenu", e => e.preventDefault());
@@ -2000,7 +2105,8 @@
       recordChange,
       revertChange,
       locateChangeById,
-      focusLevelView
+      focusLevelView,
+      startWorkspace4D
     });
   }
 

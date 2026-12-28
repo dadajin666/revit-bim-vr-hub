@@ -634,12 +634,18 @@ class IfcWebEngine {
   syncSceneWithState(state, { filterLevel, renderMode, clippingPlanes }) {
     const clipKey = clippingPlanes.map(p => p.constant.toFixed(2)).join(",");
     const catKey = Object.entries(state.visibleCategories).map(([k, v]) => `${k}:${v ? 1 : 0}`).join(",");
-    const sig = `${filterLevel ? 1 : 0}|${state.activeLevel}|${renderMode}|${state.selectedId || ""}|${catKey}|${clipKey}|${state.sceneRevision || 0}`;
+    const b4dKey = state.build4d && state.build4d.enabled ? `4d:${state.build4d.progress.toFixed(3)}` : "4d:off";
+    const sig = `${filterLevel ? 1 : 0}|${state.activeLevel}|${renderMode}|${state.selectedId || ""}|${catKey}|${clipKey}|${b4dKey}|${state.sceneRevision || 0}`;
     if (sig === this.lastSyncSig) return;
     this.lastSyncSig = sig;
 
     const elMap = new Map((state.project.elements || []).map(e => [e.id, e]));
     const selectedId = state.selectedId;
+    const levels = state.project.levels || [];
+    const totalSlots = Math.max(1, levels.length) * 6 + 0.5;
+    const catOrder = { Floor: 0, Column: 1, Wall: 2, Curtain: 3, MEP: 4, Furniture: 5 };
+    const use4d = Boolean(state.build4d && state.build4d.enabled);
+    const prog4d = use4d ? state.build4d.progress : 1;
 
     for (const [id, entry] of this.elementGroups.entries()) {
       const el = elMap.get(id);
@@ -651,7 +657,14 @@ class IfcWebEngine {
 
       const catVisible = state.visibleCategories[el.category] !== false;
       const lvlVisible = !filterLevel || state.activeLevel === "ALL" || el.level === state.activeLevel;
-      entry.group.visible = catVisible && lvlVisible;
+      let buildVisible = true;
+      if (use4d) {
+        const lvlIdx = Math.max(0, levels.findIndex(l => l.code === el.level));
+        const isRoof = (el.revitCategory || "").includes("Roof") || (el.name || "").includes("屋頂");
+        const slot = isRoof ? (levels.length * 6) : (lvlIdx * 6 + (catOrder[el.category] ?? 3));
+        buildVisible = (slot / totalSlots) <= prog4d;
+      }
+      entry.group.visible = catVisible && lvlVisible && buildVisible;
       if (!entry.group.visible) continue;
 
       // 同步業主修改的位置與尺寸縮放（以原 min 角點為基準）
