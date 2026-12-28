@@ -6,7 +6,7 @@
   <title>RevitSync Hub — BIM 3D・平面圖・VR 整合檢視平台</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="portal.css" />
-</head>
+<link rel="stylesheet" href="font.css"><link rel="stylesheet" href="edition.css"></head>
 <body>
   <main id="entry"></main>
   <div id="hub" hidden>
@@ -207,9 +207,7 @@
           </div>
           <div class="canvas-wrap">
             <canvas id="canvas3d"></canvas>
-            <div class="hud-overlay hud-bottom-left">
-              <span id="hud3dInfo">視角: 等角 | 構件數: --</span>
-            </div>
+            
             <div class="hud-overlay hud-top-right">
               <div class="quick-cam-bar">
                 <button class="hud-btn" data-preset="iso">等角</button>
@@ -219,6 +217,7 @@
               </div>
             </div>
           </div>
+          <div class="view-status"><span id="hud3dInfo">視角: 等角 | 構件數: --</span></div>
         </section>
 
         <!-- Pane 2: 2D Floor Plan Viewport -->
@@ -241,14 +240,13 @@
           </div>
           <div class="canvas-wrap">
             <canvas id="canvas2d"></canvas>
-            <div class="hud-overlay hud-bottom-left">
-              <span id="hud2dInfo">比例尺: 1:100 | 點擊平面圖可同步移動 VR 攝影機</span>
-            </div>
+            
             <div class="hud-overlay hud-bottom-right" id="measureBadge" hidden>
               量測距離: <strong id="measureValue">0.00 m</strong>
               <button class="hud-close" id="btnClearMeasure" title="清除量測">✕</button>
             </div>
           </div>
+          <div class="view-status"><span id="hud2dInfo">比例尺: 1:100 | 點擊平面圖可同步移動 VR 攝影機</span></div>
         </section>
 
         <!-- Pane 3: VR Immersive Viewport -->
@@ -275,9 +273,7 @@
           </div>
           <div class="canvas-wrap vr-wrap">
             <canvas id="canvasVr"></canvas>
-            <div class="hud-overlay hud-bottom-left">
-              <span id="hudVrInfo">位置: X 0.0, Y 0.0 | 樓層: 1F | 方位: 0°</span>
-            </div>
+            
             <!-- On-screen VR Navigation Pad for mouse/touch presentation -->
             <div class="vr-dpad" aria-label="VR 移動控制">
               <button class="dpad-btn" data-move="forward" title="前進 (W)">▲</button>
@@ -290,6 +286,7 @@
               <button class="dpad-btn" data-move="backward" title="後退 (S)">▼</button>
             </div>
           </div>
+          <div class="view-status"><span id="hudVrInfo">位置: X 0.0, Y 0.0 | 樓層: 1F | 方位: 0°</span></div>
         </section>
       </main>
 
@@ -431,7 +428,7 @@
   <script src="data.js"></script>
   <script src="engine3d.js"></script>
   <script src="engine2d.js"></script>
-  <script src="navigation.js"></script>
+  <script src="axon.js"></script><script src="navigation.js"></script>
   <script src="dashboard.js"></script>
   <script src="viewer.js"></script>
   <script src="review.js"></script>

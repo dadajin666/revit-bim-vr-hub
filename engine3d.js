@@ -289,8 +289,8 @@
 
       // Background gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#0f172a");
-      bg.addColorStop(1, "#1e293b");
+      bg.addColorStop(0, "#f7f6f2");
+      bg.addColorStop(1, "#e3e1d9");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 

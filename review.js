@@ -20,18 +20,19 @@ function setupReview(h){
   };
   h.meta=x=>'<span class="pill '+(x.status==='已結案'?'done':x.severity==='high'?'high':'')+'">'+esc(x.status||'待處理')+'</span>　<span class="hsmall">'+esc([x.id,x.level,x.roomName,x.kind,x.author].filter(Boolean).join(' · '))+'</span>';
   $('desk').addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(b)h.jump(+b.dataset.jump)});
-  h.reviews=()=>{
+  h.reviews=(expanded=-1)=>{
     const list=project().issues;
-    $('sheet').innerHTML='<div class="hlabel">DESIGN REVIEW</div><div class="hrow"><h1 class="hfill">審查紀錄</h1><button data-go="export">匯出 JSON</button><button class="primary" data-go="model">進入模型標註</button></div><p class="hsmall">紀錄僅保存在本機，切換身分可模擬協作。</p><div class="hlist">'+(list.map((x,i)=>'<article class="hpanel">'+h.meta(x)+'<p><strong>'+esc(x.title)+'</strong>　'+esc(({high:'高優先',medium:'中優先',low:'一般備註'})[x.severity])+'</p><p>'+esc(x.desc)+'</p>'+
+    $('sheet').innerHTML='<div class="hrow"><h1 class="hfill">審查紀錄</h1><button data-go="export">匯出 JSON</button><button class="primary" data-go="model">進入模型標註</button></div><p class="hsmall">紀錄僅保存在本機，切換身分可模擬協作。</p><div class="hlist">'+(list.map((x,i)=>'<details class="record" '+(expanded===i?'open':'')+'><summary><span>'+esc(x.id)+'</span><strong>'+esc(x.title)+'</strong><span>'+esc(x.level)+'</span><b>'+esc(x.status||'待處理')+'</b></summary><div class="discussion">'+h.meta(x)+'<p>'+esc(({high:'高優先',medium:'中優先',low:'一般備註'})[x.severity])+'</p><p>'+esc(x.desc)+'</p>'+
     (x.elementId?'<p>構件 #'+esc(x.elementId)+'</p>':'')+
     (x.replies||[]).map(r=>'<p class="reply">'+esc(r.author)+'　'+esc(r.text)+'</p>').join('')+
-    '<form class="hrow" data-index="'+i+'"><button type="button" data-jump="'+i+'">模型定位 ↗</button><input aria-label="回覆 '+esc(x.id)+'" class="hfill" required maxlength="800" placeholder="輸入回覆"><button>回覆</button><button type="button" data-close="'+i+'">'+(x.status==='已結案'?'重新開啟':'結案')+'</button></form></article>').join('')||'目前沒有審查紀錄')+'</div>';
+    '<form class="hrow" data-index="'+i+'"><button type="button" data-jump="'+i+'">模型定位 ↗</button><input aria-label="回覆 '+esc(x.id)+'" class="hfill" required maxlength="800" placeholder="輸入回覆"><button>回覆</button><button type="button" data-close="'+i+'">'+(x.status==='已結案'?'重新開啟':'結案')+'</button></form></div></details>').join('')||'目前沒有審查紀錄')+'</div>';
+    if(expanded>=0)$('sheet').querySelector('details[open] summary')?.focus({preventScroll:true});
     $('sheet').querySelectorAll('form').forEach(f=>f.onsubmit=e=>{
       e.preventDefault();const x=list[+f.dataset.index],text=f.querySelector('input').value.trim();if(!text)return;
-      (x.replies??=[]).push({author:h.role,text,at:Date.now()});x.status='已回覆';h.save(x);h.reviews();
+      (x.replies??=[]).push({author:h.role,text,at:Date.now()});x.status='已回覆';h.save(x);h.reviews(+f.dataset.index);
     });
     $('sheet').querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
-      const x=list[+b.dataset.close];x.status=x.status==='已結案'?'待處理':'已結案';h.save(x);h.reviews();
+      const x=list[+b.dataset.close];x.status=x.status==='已結案'?'待處理':'已結案';h.save(x);h.reviews(+b.dataset.close);
     });
   };
   h.restore();

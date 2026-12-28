@@ -10,8 +10,8 @@ function setupViewer(h){
   function info(){
     const r=h.room,p=project(),el=p.elements.find(x=>x.id===s.selectedId);
     const area=parseFloat(r?.area);
-    space.innerHTML='<div class="hlabel">SPACE DIRECTORY</div><select aria-label="樓層" id="floorPick"><option value="ALL">全棟</option>'+p.levels.map(l=>'<option value="'+esc(l.code)+'">'+esc(l.code+' '+l.name)+'</option>').join('')+'</select><select id="roomPick" aria-label="空間"><option value="">選擇空間</option>'+p.rooms.map((x,i)=>s.activeLevel==='ALL'||x.level===s.activeLevel?'<option value="'+i+'">'+esc(x.number+' '+x.name)+'</option>':'').join('')+'</select><hr>'+
-      (r?'<div class="hsmall">'+esc(r.level+' / '+r.number)+'</div><h2>'+esc(r.name)+'</h2><p>'+esc(r.area||'面積未提供')+(Number.isFinite(area)?' · '+(area*.3025).toFixed(2)+' 坪':'')+'</p><p class="hsmall">地坪　'+esc(r.floorMaterial||'未提供')+'<br>天花　'+esc(r.ceilingMaterial||'未提供')+'<br>造價　'+esc(r.cost??'未提供')+'</p><button id="planRoom">平面定位</button><button id="walkRoom">進入空間 VR</button>':'<h2>'+esc(s.activeLevel==='ALL'?'全棟模型':s.activeLevel)+'</h2><p>選擇房間查看面積，或點選模型查看構件。</p>')+
+    space.innerHTML='<strong>樓層與空間</strong><select aria-label="樓層" id="floorPick"><option value="ALL">全棟</option>'+p.levels.map(l=>'<option value="'+esc(l.code)+'">'+esc(l.code+' '+l.name)+'</option>').join('')+'</select><select id="roomPick" aria-label="空間"><option value="">選擇空間</option>'+p.rooms.map((x,i)=>s.activeLevel==='ALL'||x.level===s.activeLevel?'<option value="'+i+'">'+esc(x.number+' '+x.name)+'</option>':'').join('')+'</select><hr>'+
+      (r?'<div class="hsmall">'+esc(r.level+' / '+r.number)+'</div><h2>'+esc(r.name)+'</h2><p class="area">'+esc(r.area||'面積未提供')+(Number.isFinite(area)?' · '+(area*.3025).toFixed(2)+' 坪':'')+'</p><p class="hsmall">地坪　'+esc(r.floorMaterial||'未提供')+'<br>天花　'+esc(r.ceilingMaterial||'未提供')+'<br>造價　'+esc(r.cost??'未提供')+'</p><button id="planRoom">平面定位</button><button id="walkRoom">進入空間 VR</button>':'<h2>'+esc(s.activeLevel==='ALL'?'全棟模型':s.activeLevel)+'</h2><p>選擇房間查看面積，或點選模型查看構件。</p>')+
       (el?'<hr><div class="hsmall">已選構件 · '+esc(el.level)+'</div><strong>'+esc(el.name)+'</strong><p>'+esc(el.material||'材質未提供')+'</p><button id="clearEl">取消選取</button>':'')+
       '<hr><button class="primary" id="pin">提出意見</button><button data-go="reviews">審查紀錄</button>';
     $('floorPick').value=s.activeLevel;
@@ -22,22 +22,44 @@ function setupViewer(h){
     if(el)$('clearEl').onclick=()=>selectElement(null);
     $('pin').onclick=h.openIssueModal;
   }
+  let animation=0;
+  function glide(destination,visible){
+    const token=++animation;
+    const initial=structuredClone(s.cam3d);
+    if(!visible||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      Object.assign(s.cam3d,destination);return;
+    }
+    const start=performance.now();
+    function draw(now){
+      if(token!==animation||s.layout!=='3d'||h.page!=='model')return;
+      const t=Math.min(1,Math.max(0,(now-start)/480));
+      const mix=(a,b)=>a+(b-a)*t*t*(3-2*t);
+      s.cam3d.target=destination.target.map((v,i)=>mix(initial.target[i],v));
+      s.cam3d.dist=mix(initial.dist,destination.dist);
+      requestRender();
+      if(t<1)requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+  $('viewportGrid').addEventListener('pointerdown',()=>animation++);
+  $('viewportGrid').addEventListener('wheel',()=>animation++);
   function focus(r,k){
     if(!tour.hidden&&h.room!==r){tour.hidden=true;h.stop=-1}
     h.room=r;selectElement(null);setLevel(r.level);
     Object.assign(s.vr,{x:r.x,z:r.z,pitch:0,yaw:0});
     Object.assign(s.cam2d,{x:r.x,z:r.z});
-    Object.assign(s.cam3d,{target:[r.x,(project().levels.find(l=>l.code===r.level)?.elevation||0)+1.5,r.z],dist:17});
+    glide({target:[r.x,(project().levels.find(l=>l.code===r.level)?.elevation||0)+1.5,r.z],dist:17},k==='3d'&&h.page==='model');
     layout(k);info();
   }
   function step(i){
+    animation++;
     const stops=route(),wp=stops[i];
     if(!wp)return;
     h.stop=i;
     const map={'wp-lobby':'101','wp-exhibit':'102','wp-office':'201','wp-boardroom':'301'};
     h.room=project().rooms.find(r=>r.level===wp.level&&r.number===map[wp.id])||null;
     selectElement(null);setLevel(wp.level);Object.assign(s.vr,wp.vr);
-    Object.assign(s.cam3d,{target:[0,4.5,0]},wp.cam3d);
+    Object.assign(s.cam3d,{target:[0,(project().levels.find(l=>l.code===wp.level)?.elevation??3)+1.5,0]},wp.cam3d);
     Object.assign(s.cam2d,{x:s.vr.x,z:s.vr.z});
     tour.innerHTML='<button id="prevStop" '+(i?'':'disabled')+'>← 上一站</button><div class="hfill"><b>'+ (i+1)+' / '+stops.length+'　'+esc(wp.name)+'</b><div class="hsmall">'+esc(wp.desc)+'</div></div><button id="endTour">自由檢視</button><button class="primary" id="nextStop">'+(i===stops.length-1?'完成參觀':'下一站 →')+'</button>';
     $('prevStop').onclick=()=>step(i-1);
@@ -47,6 +69,7 @@ function setupViewer(h){
   }
   h.refreshInfo=()=>{if(h.simple&&!space.hidden)info()};
   h.viewer=next=>{
+    animation++;
     const touring=next==='tour'&&route().length>0;
     if(next==='tour'&&!touring)h.flash('這份模型尚未提供導覽視角');
     if(touring){
@@ -57,6 +80,9 @@ function setupViewer(h){
       $('sectionCutSlider').dispatchEvent(new Event('input'));
     }
     $('hub').classList.toggle('simple',h.simple);
+    if(!h.simple && window.innerWidth<=900 && !$('leftSidebar').classList.contains('collapsed')){
+      $('toggleLeftSidebar').click();
+    }
     space.hidden=!h.simple;tour.hidden=!touring;
     bar.innerHTML='<button data-go="home">← 總覽</button><strong>'+(h.simple?'業主模式':'專業模式')+'</strong><div class="hfill"></div>'+
       (h.simple?'<button data-view="3d">3D</button><button data-view="dual">雙視圖</button><button data-view="2d">平面圖</button><button data-view="vr">VR</button><button id="toggleInfo">空間資訊</button>':'')+
