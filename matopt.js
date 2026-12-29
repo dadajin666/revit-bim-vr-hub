@@ -295,9 +295,9 @@
         box-shadow:0 28px 72px rgba(0,0,0,.52);
         display:flex;flex-direction:column;
         font-family:Figtree,"PingFang TC","Microsoft JhengHei",sans-serif;
-        animation:moDockIn .28s cubic-bezier(.16,1,.3,1);
+        animation:moDockIn .42s cubic-bezier(.22,1.15,.36,1);
       }
-      @keyframes moDockIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+      @keyframes moDockIn{from{opacity:0;transform:translate3d(40px,18px,0) scale(.92)}to{opacity:1;transform:none}}
       .mo-dock .mo-head{padding:14px 18px}
       .mo-dock .mo-head h2{font-size:16.5px}
       .mo-dock .mo-body{padding:14px 18px;gap:12px}
@@ -1282,8 +1282,8 @@
           const centerEl = document.querySelector(".p-car-card[data-pos='center']");
           const liveIdx = centerEl ? Number(centerEl.dataset.carIdx) : state.selectedRoleIdx;
           openGateModal(null, Number.isFinite(liveIdx) ? liveIdx : 0, { fromCarousel: true });
-        } else if (!inRolesZone && state.gateOpen && !state.pendingTarget && rect.top > window.innerHeight * 0.68) {
-          // 滾回頂部 VR 展示畫面時自動收起右側面板，保持首頁滿版純淨
+        } else if (!inRolesZone && state.gateOpen && !state.pendingTarget) {
+          // 滾回頂部 VR 畫面或往下滑進建築 Render 畫廊時自動收合右側面板，保持滿版純淨展示
           closeAllModals(false);
         }
       };

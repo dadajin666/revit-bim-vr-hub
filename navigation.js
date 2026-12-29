@@ -63,6 +63,7 @@ window.startHub = function (api) {
   let role = 0, page = "", timer;
   const navHistory = [];
   let heroStage = null;
+  let entryObserver = null;
   let savedHeroState = { mode: "vr", playing: true, progress: 0.08 };
   let activeCarouselIdx = 0;
   let entryDropdownOpen = false;
@@ -99,6 +100,10 @@ window.startHub = function (api) {
       };
       heroStage.destroy();
       heroStage = null;
+    }
+    if (entryObserver) {
+      entryObserver.disconnect();
+      entryObserver = null;
     }
     if (escListener) {
       document.removeEventListener("keydown", escListener);
@@ -296,7 +301,14 @@ window.startHub = function (api) {
     const lang = i18n.getLang();
 
     entry.innerHTML = `
-      <section class="p-hero" aria-label="4D Architectural Construction Stage">
+      <nav class="p-scroll-dots" id="pScrollDots" aria-label="Section Navigator">
+        <button type="button" class="p-scroll-dot active" data-scroll-target="pHeroSection" title="VR Stage" aria-label="VR Stage"></button>
+        <button type="button" class="p-scroll-dot" data-scroll-target="pRolesSection" title="${esc(t("ddColRoles"))}" aria-label="${esc(t("ddColRoles"))}"></button>
+        <button type="button" class="p-scroll-dot" data-scroll-target="pRendersSection" title="${esc(t("ddRenderGallery"))}" aria-label="${esc(t("ddRenderGallery"))}"></button>
+        <button type="button" class="p-scroll-dot" data-scroll-target="pImportSection" title="${esc(t("ddColVisuals"))}" aria-label="${esc(t("ddColVisuals"))}"></button>
+      </nav>
+
+      <section class="p-hero" id="pHeroSection" aria-label="4D Architectural Construction Stage">
         <canvas id="heroStageCanvas" aria-label="Interactive 3D Building Construction Sequence"></canvas>
 
         <header class="p-nav">
@@ -387,7 +399,7 @@ window.startHub = function (api) {
 
       <section class="p-roles-band" id="pRolesSection" aria-label="Stakeholder Access">
         <div class="p-roles-head-band">
-          <div class="p-roles-inner p-roles-head">
+          <div class="p-roles-inner p-roles-head p-pop">
             <h2>${esc(t("rolesTitle"))}</h2>
             <p>${esc(t("rolesSub"))}</p>
           </div>
@@ -431,7 +443,7 @@ window.startHub = function (api) {
               </button>
             </div>
 
-            <div class="p-car-dock">
+            <div class="p-car-dock p-pop" style="--pop-delay:140ms">
               <div class="p-car-pills" role="tablist" aria-label="Select Stakeholder Card">
                 ${roleCards.map(rc => `
                   <button type="button" class="p-car-dot-btn${rc.idx === activeCarouselIdx ? " active" : ""}" data-car-pick="${rc.idx}" role="tab" aria-selected="${rc.idx === activeCarouselIdx}">
@@ -447,13 +459,13 @@ window.startHub = function (api) {
 
       <section class="p-renders-band" id="pRendersSection" aria-label="Architectural Render Gallery">
         <div class="p-renders-inner">
-          <div class="p-renders-head">
+          <div class="p-renders-head p-pop">
             <h2>${esc(t("rendersTitle"))}</h2>
             <p>${esc(t("rendersSub"))}</p>
           </div>
           <div class="p-render-grid">
-            ${renderCards.map(rc => `
-              <button type="button" class="p-render-card" data-open-render="${rc.idx}">
+            ${renderCards.map((rc, idx) => `
+              <button type="button" class="p-render-card p-pop" style="--pop-delay:${idx * 90}ms" data-open-render="${rc.idx}">
                 <div class="p-render-media">
                   <img src="${esc(rc.img)}" alt="${esc(rc.title)}" loading="lazy" />
                 </div>
@@ -477,14 +489,14 @@ window.startHub = function (api) {
         </div>
       </section>
 
-      <section class="p-import-band" aria-label="Direct Revit and OpenBIM Ingestion">
+      <section class="p-import-band" id="pImportSection" aria-label="Direct Revit and OpenBIM Ingestion">
         <div class="p-import-inner">
-          <div>
+          <div class="p-pop">
             <h2>${esc(t("importTitle"))}</h2>
             <p>${t("importDesc")}</p>
             <button type="button" class="p-btn-black" id="pBandImportBtn">${esc(t("importBtn"))}</button>
           </div>
-          <div class="p-spec-box">
+          <div class="p-spec-box p-pop" style="--pop-delay:120ms">
             <div class="p-spec-item"><strong>${p.levels.length} ${esc(t("specLevelsUnit"))}</strong><span>${esc(t("specLevels"))}</span></div>
             <div class="p-spec-item"><strong>${p.elements.length}</strong><span>${esc(t("specElements"))}</span></div>
             <div class="p-spec-item"><strong>1:1 WebGL</strong><span>${esc(t("specEngine"))}</span></div>
@@ -734,6 +746,49 @@ window.startHub = function (api) {
     entry.querySelectorAll("[data-enter-role]").forEach(btn => {
       btn.onclick = () => enterAsRole(Number(btn.dataset.enterRole));
     });
+
+    // 滾動彈出浮現動效（Pop-out Scroll Reveal）與左側章節導覽點同步
+    const scrollDots = Array.from(entry.querySelectorAll("[data-scroll-target]"));
+    scrollDots.forEach(dot => {
+      dot.onclick = () => {
+        const target = $(dot.dataset.scrollTarget);
+        if (target) target.scrollIntoView({ behavior: "smooth" });
+      };
+    });
+
+    const popTargets = Array.from(entry.querySelectorAll(".p-pop, #pRolesSection"));
+    const sectionIds = ["pHeroSection", "pRolesSection", "pRendersSection", "pImportSection"];
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduceMotion || typeof IntersectionObserver === "undefined") {
+      popTargets.forEach(el => el.classList.add("is-visible"));
+    } else {
+      entryObserver = new IntersectionObserver(entries => {
+        entries.forEach(item => {
+          if (item.isIntersecting) {
+            item.target.classList.add("is-visible");
+          } else if (item.target.id === "pRolesSection" && item.boundingClientRect.top > window.innerHeight * 0.75) {
+            // 滾回首頁頂部後再次往下滑，輪轉卡片會再度呈現立體彈出展開效果
+            item.target.classList.remove("is-visible");
+          }
+        });
+      }, { root: entry, threshold: 0.14 });
+      popTargets.forEach(el => entryObserver.observe(el));
+    }
+
+    const syncActiveDot = () => {
+      let currentId = sectionIds[0];
+      const mid = entry.clientHeight * 0.42;
+      for (const id of sectionIds) {
+        const sec = $(id);
+        if (!sec) continue;
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= mid) currentId = id;
+      }
+      scrollDots.forEach(d => d.classList.toggle("active", d.dataset.scrollTarget === currentId));
+    };
+    entry.addEventListener("scroll", syncActiveDot, { passive: true });
+    syncActiveDot();
 
     const ddBackdrop = $("pCenterDropdownBackdrop");
     const ddBtn = $("pCenterMenuBtn");

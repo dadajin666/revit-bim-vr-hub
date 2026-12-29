@@ -367,8 +367,8 @@ body{background:var(--obsidian);color:var(--ink);font-size:14px}
 
 /* ================= ENTRY STAGE, RENDER GALLERY & ROLE CARDS ================= */
 #entry[hidden]{display:none!important}
-#entry:not([hidden]){display:block!important;height:100dvh;overflow-y:auto;overflow-x:hidden;background:#0a0b0e;color:#ffffff;scroll-behavior:smooth}
-.p-hero{position:relative;height:100dvh;min-height:600px;width:100%;overflow:hidden;background:#0a0b0e;display:flex;flex-direction:column;justify-content:space-between}
+#entry:not([hidden]){display:block!important;height:100dvh;overflow-y:auto;overflow-x:hidden;background:#0a0b0e;color:#ffffff;scroll-behavior:smooth;scroll-snap-type:y proximity}
+.p-hero{position:relative;height:100dvh;min-height:600px;width:100%;overflow:hidden;background:#0a0b0e;display:flex;flex-direction:column;justify-content:space-between;scroll-snap-align:start}
 .p-hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
 
 /* 3-Slot Transparent Top Header with Centered Dropdown Trigger */
@@ -429,7 +429,7 @@ body{background:var(--obsidian);color:var(--ink);font-size:14px}
 .p-scroll-cue svg{width:18px;height:18px}
 
 /* Section 2: Editorial Architectural Render Showcase */
-.p-renders-band{background:#ffffff;color:#0f1115;padding:clamp(54px,7.5vh,92px) clamp(20px,4.5vw,72px) clamp(24px,4vh,44px);border-bottom:1px solid #eceef2}
+.p-renders-band{background:#ffffff;color:#0f1115;padding:clamp(54px,7.5vh,92px) clamp(20px,4.5vw,72px) clamp(24px,4vh,44px);border-bottom:1px solid #eceef2;scroll-snap-align:start}
 .p-renders-inner{max-width:1280px;margin:0 auto}
 .p-renders-head{text-align:center;margin:0 auto clamp(32px,4.5vh,52px)}
 .p-renders-head h2{font-size:clamp(28px,3.2vw,46px);font-weight:500;letter-spacing:-.03em;color:#0f1115;margin:0 0 12px}
@@ -452,7 +452,7 @@ body{background:var(--obsidian);color:var(--ink);font-size:14px}
 .p-render-card:hover .p-render-cta{background:#ffffff;color:#0a0b0e;border-color:#ffffff}
 
 /* Section 3: White-to-Obsidian 3D Spatial Rotating Role Carousel (visionOS Coverflow) */
-.p-roles-band{background:#0b0c10}
+.p-roles-band{background:#0b0c10;scroll-snap-align:start}
 .p-roles-head-band{background:#ffffff;padding:clamp(44px,6.5vh,78px) clamp(20px,4.5vw,72px) clamp(32px,4.5vh,52px);transition:padding-right .32s cubic-bezier(.16,1,.3,1)}
 .p-roles-grid-band{
   background:radial-gradient(ellipse 75% 60% at 50% 42%,#191d28 0%,#0b0c10 72%);
@@ -653,7 +653,7 @@ body.mo-dock-open .p-car-card[data-pos="right"]{
 .p-role-tag{font-size:11.5px;font-weight:500;color:#ffffff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);padding:3px 9px;border-radius:4px}
 
 /* Section 4: Direct Import & Specs */
-.p-import-band{background:#ffffff;color:#0f1115;padding:clamp(44px,6vh,76px) clamp(20px,4.5vw,72px)}
+.p-import-band{background:#ffffff;color:#0f1115;padding:clamp(44px,6vh,76px) clamp(20px,4.5vw,72px);scroll-snap-align:start}
 .p-import-inner{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:1.15fr 1fr;gap:36px;align-items:center}
 .p-import-inner h2{font-size:clamp(24px,2.6vw,38px);font-weight:500;letter-spacing:-.03em;margin:0 0 12px;color:#0f1115}
 .p-import-inner p{font-size:15px;color:#4e525c;line-height:1.65;margin:0 0 22px;max-width:54ch}
@@ -725,6 +725,67 @@ body.mo-dock-open .p-car-card[data-pos="right"]{
 .build4d-bar input[type="range"]{flex:1;min-width:90px;accent-color:#ffffff}
 .build4d-stage{font-family:var(--font-mono);font-size:11.5px;color:#e2e8f0;white-space:nowrap}
 
+/* ================= SCROLL POP-OUT CHOREOGRAPHY & SECTION DOTS ================= */
+.p-pop{
+  opacity:0;
+  transform:translate3d(0,44px,0) scale(.93);
+  transition:
+    opacity .58s cubic-bezier(.16,1,.3,1),
+    transform .72s cubic-bezier(.22,1.15,.36,1);
+  transition-delay:var(--pop-delay,0ms);
+  will-change:transform,opacity;
+}
+.p-pop.is-visible{
+  opacity:1;
+  transform:translate3d(0,0,0) scale(1);
+}
+
+/* 角色輪轉卡片進場前收合於中央深處，滑入視窗瞬間立體彈出並向左右扇形展開 */
+.p-roles-band:not(.is-visible) .p-car-card{
+  opacity:0!important;
+  transform:translate3d(0,56px,-180px) scale(.76) rotateY(0deg)!important;
+}
+.p-roles-band.is-visible .p-car-card{
+  transition:
+    transform .74s cubic-bezier(.22,1.12,.36,1),
+    opacity .52s ease,
+    filter .48s ease,
+    border-color .25s ease;
+}
+
+/* 左側極簡浮動章節導覽點 */
+.p-scroll-dots{
+  position:fixed;
+  left:18px;
+  top:50%;
+  transform:translateY(-50%);
+  z-index:45;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:9px 7px;
+  border-radius:999px;
+  background:rgba(10,12,18,.52);
+  border:1px solid rgba(255,255,255,.18);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.p-scroll-dot{
+  width:9px!important;
+  height:9px!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:0!important;
+  border-radius:50%!important;
+  border:1px solid rgba(255,255,255,.45)!important;
+  background:transparent!important;
+  cursor:pointer;
+  transition:transform .22s cubic-bezier(.22,1.2,.36,1),background .18s ease,height .22s ease;
+}
+.p-scroll-dot:hover{background:rgba(255,255,255,.55)!important;transform:scale(1.2)}
+.p-scroll-dot.active{background:#ffffff!important;border-color:#ffffff!important;height:22px!important;border-radius:999px!important}
+@media(max-width:900px){.p-scroll-dots{display:none}}
+
 /* ================= RESPONSIVE & MOTION RULES ================= */
 @media(prefers-reduced-motion:no-preference){
   .hwrap,.discussion,#space:not([hidden]){animation:reveal .24s ease-out}
@@ -732,7 +793,8 @@ body.mo-dock-open .p-car-card[data-pos="right"]{
 }
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{transition:none!important;animation:none!important}
-  #entry{scroll-behavior:auto}
+  #entry{scroll-behavior:auto;scroll-snap-type:none}
+  .p-pop,.p-roles-band .p-car-card{opacity:1!important;transform:none!important}
 }
 @media(min-width:901px) and (max-width:1250px){
   #hub:not(.simple) .workspace{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
