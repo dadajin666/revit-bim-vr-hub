@@ -64,12 +64,16 @@
 
   const state = {
     gateUnlocked: false,
+    gateOpen: false,
+    studioOpen: false,
+    userDismissedDock: false,
     replayingAction: false,
     pendingTarget: null,
     selectedRoleIdx: 0,
     host: "",
     code: "",
     userName: "",
+    teamPin: "",
     pack: null,
     result: null,
     draftSelections: {}, // { [furniture_id]: { option_id, choice_type } }
@@ -279,7 +283,44 @@
     const style = document.createElement("style");
     style.id = "matoptStyles";
     style.textContent = `
-      /* ================= MATOPT GATE & STUDIO (OBSIDIAN × GALLERY WHITE) ================= */
+      /* ================= RIGHT-SIDE NON-BLOCKING LOGIN DOCK (NEVER COVERS CAROUSEL) ================= */
+      .mo-dock{
+        position:fixed;
+        top:74px;right:18px;bottom:18px;
+        width:min(388px,92vw);
+        z-index:220;
+        background:#ffffff;color:#0f1115;
+        border-radius:18px;overflow:hidden;
+        border:1px solid rgba(255,255,255,.22);
+        box-shadow:0 28px 72px rgba(0,0,0,.52);
+        display:flex;flex-direction:column;
+        font-family:Figtree,"PingFang TC","Microsoft JhengHei",sans-serif;
+        animation:moDockIn .28s cubic-bezier(.16,1,.3,1);
+      }
+      @keyframes moDockIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+      .mo-dock .mo-head{padding:14px 18px}
+      .mo-dock .mo-head h2{font-size:16.5px}
+      .mo-dock .mo-body{padding:14px 18px;gap:12px}
+      .mo-dock .mo-role-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+      .mo-dock .mo-role-btn{padding:8px 11px;border-radius:9px}
+      .mo-dock .mo-role-btn strong{font-size:13px;white-space:nowrap}
+      .mo-dock .mo-role-btn .mo-role-en,.mo-dock .mo-role-btn span.mo-role-hint{display:none}
+      .mo-dock .mo-field-grid{grid-template-columns:1fr;gap:9px}
+      .mo-dock .mo-field input{padding:8px 11px;font-size:13px}
+      .mo-dock .mo-card{padding:12px 14px;gap:10px}
+      .mo-dock .mo-foot{padding:12px 18px;flex-direction:column;align-items:stretch;gap:6px}
+      .mo-dock .mo-foot .mo-btn-row{width:100%;justify-content:space-between}
+      .mo-dock .mo-foot .mo-btn-primary{flex:1}
+      .mo-dock-active-desc{font-size:12.5px;color:#4a4f5a;background:#f5f6f8;border:1px solid #e3e6ec;border-radius:10px;padding:10px 12px;line-height:1.5;margin:0}
+      body.mo-dock-open #matoptFabBtn{opacity:0;pointer-events:none}
+      @media(max-width:1024px){
+        body.mo-dock-open .p-roles-head-band,
+        body.mo-dock-open .p-roles-grid-band{padding-right:clamp(16px,4vw,64px)!important}
+        body.mo-dock-open .p-car-card{width:min(490px,80vw)!important}
+        .mo-dock{top:auto;bottom:14px;right:14px;left:14px;width:auto;max-height:72dvh}
+      }
+
+      /* ================= MATOPT STUDIO MODAL (OBSIDIAN × GALLERY WHITE) ================= */
       .mo-backdrop[hidden]{display:none!important}
       .mo-backdrop{
         position:fixed;inset:0;z-index:260;
@@ -694,22 +735,25 @@
     }
   }
 
-  function closeAllModals() {
+  function closeAllModals(userDismissed = false) {
     const root = ensureContainers();
     root.innerHTML = "";
+    state.gateOpen = false;
+    state.studioOpen = false;
     state.pendingTarget = null;
+    if (userDismissed) state.userDismissedDock = true;
+    document.body.classList.remove("mo-dock-open");
   }
 
   function replayPendingAction(overrideRoleIdx) {
     const target = state.pendingTarget;
     state.pendingTarget = null;
-    closeAllModals();
+    closeAllModals(false);
     state.gateUnlocked = true;
 
     if (target && document.body.contains(target)) {
       state.replayingAction = true;
       try {
-        // 若使用者剛在彈窗選了特定角色，且原本點擊的是一般按鈕（非角色卡片），引導至對應角色入口
         const clickedRoleCard = target.closest("[data-enter-role],[data-dd-role]");
         if (!clickedRoleCard && typeof overrideRoleIdx === "number" && (target.id === "pScrollToRoles" || target.id === "pJumpRolesTop")) {
           const card = document.querySelector(`[data-enter-role="${overrideRoleIdx}"]`);
@@ -733,14 +777,22 @@
     }
   }
 
-  // ================= 彈窗 1：首頁操作前之使用者身分與業主短碼驗證視窗 =================
-  function openGateModal(pendingTarget, preselectedRoleIdx) {
+  // ================= 面板 1：右側不遮擋停靠登入與業主短碼驗證面板 =================
+  function openGateModal(pendingTarget, preselectedRoleIdx, opts = {}) {
     state.pendingTarget = pendingTarget || null;
-    state.errorMsg = "";
-    state.noticeMsg = "";
+    state.gateOpen = true;
+    state.studioOpen = false;
+    if (!opts.preserveErrors) {
+      state.errorMsg = "";
+      state.noticeMsg = "";
+    }
     if (typeof preselectedRoleIdx === "number" && preselectedRoleIdx >= 0 && preselectedRoleIdx < ROLES.length) {
       state.selectedRoleIdx = preselectedRoleIdx;
     }
+    if (!opts.fromCarousel) {
+      window.dispatchEvent(new CustomEvent("revitsync:set-carousel-role", { detail: { roleIdx: state.selectedRoleIdx } }));
+    }
+    document.body.classList.add("mo-dock-open");
     renderGateModal();
   }
 
@@ -750,109 +802,111 @@
     const isOwner = activeRole.needsClientCode;
 
     root.innerHTML = `
-      <div class="mo-backdrop" id="moGateBackdrop">
-        <div class="mo-modal" role="dialog" aria-modal="true" aria-label="使用者身分與業主短碼驗證">
-          <div class="mo-head">
-            <div class="mo-head-brand">
-              <span class="mo-wordmark">REVITSYNC HUB · ACCESS GATE</span>
-              <h2>選擇使用者身分與存取驗證</h2>
-            </div>
-            <div class="mo-head-actions">
-              <button type="button" class="mo-close-btn" id="moGateClose" aria-label="關閉視窗">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              </button>
-            </div>
+      <aside class="mo-dock" id="moGateBackdrop" role="dialog" aria-modal="false" aria-label="使用者身分與登入驗證">
+        <div class="mo-head">
+          <div class="mo-head-brand">
+            <span class="mo-wordmark">REVITSYNC HUB · SIGN IN</span>
+            <h2>使用者登入與驗證</h2>
           </div>
-
-          <form id="moGateForm" class="mo-body" novalidate>
-            <div>
-              <p class="mo-section-label">1. 選擇使用者角色</p>
-              <div class="mo-role-grid">
-                ${ROLES.map(r => `
-                  <button type="button" class="mo-role-btn${r.idx === state.selectedRoleIdx ? " active" : ""}" data-mo-role="${r.idx}">
-                    <div class="mo-role-top">
-                      <strong>${esc(r.name)}</strong>
-                      <span class="mo-role-en">${esc(r.en)}</span>
-                    </div>
-                    <span class="mo-role-hint">${esc(r.hint)}</span>
-                  </button>
-                `).join("")}
-              </div>
-            </div>
-
-            <div class="mo-card">
-              <p class="mo-section-label" style="margin-bottom:0">${isOwner ? "2. 業主材質選配連線驗證（業主短碼）" : "2. 專案團隊識別（選填）"}</p>
-
-              ${isOwner ? `
-                <div class="mo-field-grid">
-                  <div class="mo-field">
-                    <label for="moHostInput">材質選配主機網址</label>
-                    <input type="url" id="moHostInput" autocomplete="url" placeholder="https://your-matopt-host.example.com" value="${esc(state.host)}" required />
-                  </div>
-                  <div class="mo-field">
-                    <label for="moCodeInput">業主短碼（存取密碼）</label>
-                    <input type="text" id="moCodeInput" class="mo-code-input" maxlength="11" autocomplete="off" spellcheck="false" placeholder="ABCDE-12345" value="${esc(state.code)}" required />
-                  </div>
-                </div>
-                <p class="mo-helper">
-                  格式為 <strong>5 碼-5 碼</strong>（例如 <code>ABCDE-12345</code>，不分大小寫）。主機網址與短碼僅儲存在您自己的瀏覽器 <code>localStorage</code>，絕不會寫入公開程式庫。
-                </p>
-              ` : `
-                <div class="mo-field-grid">
-                  <div class="mo-field">
-                    <label for="moUserInput">使用者名稱 / 職稱</label>
-                    <input type="text" id="moUserInput" placeholder="例如：${esc(activeRole.name)}代表" value="${esc(state.userName)}" />
-                  </div>
-                  <div class="mo-field">
-                    <label for="moTeamPinInput">專案通行碼（選填）</label>
-                    <input type="password" id="moTeamPinInput" autocomplete="off" placeholder="本機檢視可留空直接進入" />
-                  </div>
-                </div>
-                <p class="mo-helper">
-                  安全提醒：材質選配主機管理密碼僅供建築師本機 Revit 插件使用，本網頁端不會要求、亦不會儲存任何主機管理密碼。若需檢視業主材質選配方案，請切換至「業主」並輸入該案之業主短碼。
-                </p>
-              `}
-            </div>
-
-            ${state.errorMsg ? `<div class="mo-alert mo-alert-error" role="alert">${esc(state.errorMsg)}</div>` : ""}
-            ${state.noticeMsg ? `<div class="mo-alert mo-alert-info" role="status">${esc(state.noticeMsg)}</div>` : ""}
-          </form>
-
-          <div class="mo-foot">
-            <div class="mo-btn-row">
-              ${isOwner && (state.host || state.code) ? `<button type="button" class="mo-btn mo-btn-ghost" id="moClearCreds">清除已儲存短碼</button>` : ""}
-              ${isOwner ? `<button type="button" class="mo-btn mo-btn-ghost" id="moSkipGate">略過短碼，直接進入展示空間</button>` : ""}
-            </div>
-            <div class="mo-btn-row">
-              <button type="button" class="mo-btn" id="moGateCancel">← 上一步</button>
-              <button type="submit" form="moGateForm" class="mo-btn mo-btn-primary" id="moGateSubmit" ${state.loading ? "disabled" : ""}>
-                ${state.loading ? "連線驗證中..." : (isOwner ? "驗證短碼並開啟材質選配" : `以${esc(activeRole.name)}身分繼續`)}
-              </button>
-            </div>
+          <div class="mo-head-actions">
+            <button type="button" class="mo-close-btn" id="moGateClose" aria-label="收合右側登入面板">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
           </div>
         </div>
-      </div>
+
+        <form id="moGateForm" class="mo-body" novalidate>
+          <div>
+            <p class="mo-section-label">1. 目前選取角色（與左側輪轉連動）</p>
+            <div class="mo-role-grid">
+              ${ROLES.map(r => `
+                <button type="button" class="mo-role-btn${r.idx === state.selectedRoleIdx ? " active" : ""}" data-mo-role="${r.idx}">
+                  <div class="mo-role-top">
+                    <strong>${esc(r.name)}</strong>
+                    <span class="mo-role-en">${esc(r.en)}</span>
+                  </div>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="mo-card">
+            <p class="mo-section-label" style="margin-bottom:0">${isOwner ? "2. 業主材質選配連線（業主短碼）" : "2. 帳號與密碼登入"}</p>
+
+            ${isOwner ? `
+              <div class="mo-field-grid">
+                <div class="mo-field">
+                  <label for="moHostInput">材質選配主機網址</label>
+                  <input type="url" id="moHostInput" autocomplete="url" placeholder="https://your-matopt-host.example.com" value="${esc(state.host)}" required />
+                </div>
+                <div class="mo-field">
+                  <label for="moCodeInput">業主短碼（存取密碼）</label>
+                  <input type="text" id="moCodeInput" class="mo-code-input" maxlength="11" autocomplete="off" spellcheck="false" placeholder="ABCDE-12345" value="${esc(state.code)}" required />
+                </div>
+              </div>
+              <p class="mo-helper">
+                請輸入組員提供之 <strong>5 碼-5 碼</strong>業主短碼（不分大小寫）。網址與短碼僅保存於本機瀏覽器 <code>localStorage</code>。
+              </p>
+            ` : `
+              <div class="mo-field-grid">
+                <div class="mo-field">
+                  <label for="moUserInput">使用者帳號 / 名稱</label>
+                  <input type="text" id="moUserInput" placeholder="例如：${esc(activeRole.name)}代表" value="${esc(state.userName)}" />
+                </div>
+                <div class="mo-field">
+                  <label for="moTeamPinInput">登入密碼（選填）</label>
+                  <input type="password" id="moTeamPinInput" autocomplete="off" placeholder="本機檢視可留空直接進入" value="${esc(state.teamPin)}" />
+                </div>
+              </div>
+              <p class="mo-helper">
+                安全原則：材質選配主機管理密碼僅供建築師 Revit 插件使用，本網頁不會要求也不會儲存主機密碼。
+              </p>
+            `}
+          </div>
+
+          ${state.errorMsg ? `<div class="mo-alert mo-alert-error" role="alert">${esc(state.errorMsg)}</div>` : ""}
+          ${state.noticeMsg ? `<div class="mo-alert mo-alert-info" role="status">${esc(state.noticeMsg)}</div>` : ""}
+        </form>
+
+        <div class="mo-foot">
+          <div class="mo-btn-row">
+            <button type="button" class="mo-btn" id="moGateCancel">← 上一步</button>
+            <button type="submit" form="moGateForm" class="mo-btn mo-btn-primary" id="moGateSubmit" ${state.loading ? "disabled" : ""}>
+              ${state.loading ? "連線驗證中..." : (isOwner ? "驗證短碼並選材" : `以${esc(activeRole.name)}登入`)}
+            </button>
+          </div>
+          <div class="mo-btn-row">
+            ${isOwner ? `<button type="button" class="mo-btn mo-btn-ghost" id="moSkipGate" style="width:100%">略過短碼，直接進入展示空間</button>` : ""}
+            ${isOwner && (state.host || state.code) ? `<button type="button" class="mo-btn mo-btn-ghost" id="moClearCreds" style="width:100%">清除已儲存短碼</button>` : ""}
+          </div>
+        </div>
+      </aside>
     `;
 
-    const backdrop = document.getElementById("moGateBackdrop");
     const closeBtn = document.getElementById("moGateClose");
     const cancelBtn = document.getElementById("moGateCancel");
     const form = document.getElementById("moGateForm");
 
-    backdrop.addEventListener("click", e => { if (e.target === backdrop) closeAllModals(); });
-    closeBtn.addEventListener("click", closeAllModals);
-    cancelBtn.addEventListener("click", closeAllModals);
+    closeBtn.addEventListener("click", () => closeAllModals(true));
+    cancelBtn.addEventListener("click", () => closeAllModals(true));
+
+    function stashDraftInputs() {
+      const hostEl = document.getElementById("moHostInput");
+      const codeEl = document.getElementById("moCodeInput");
+      const userEl = document.getElementById("moUserInput");
+      const pinEl = document.getElementById("moTeamPinInput");
+      if (hostEl) state.host = hostEl.value.trim();
+      if (codeEl) state.code = normalizeCode(codeEl.value);
+      if (userEl) state.userName = userEl.value.trim();
+      if (pinEl) state.teamPin = pinEl.value;
+    }
 
     root.querySelectorAll("[data-mo-role]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const hostEl = document.getElementById("moHostInput");
-        const codeEl = document.getElementById("moCodeInput");
-        const userEl = document.getElementById("moUserInput");
-        if (hostEl) state.host = hostEl.value.trim();
-        if (codeEl) state.code = normalizeCode(codeEl.value);
-        if (userEl) state.userName = userEl.value.trim();
+        stashDraftInputs();
         state.selectedRoleIdx = Number(btn.dataset.moRole);
         state.errorMsg = "";
+        window.dispatchEvent(new CustomEvent("revitsync:set-carousel-role", { detail: { roleIdx: state.selectedRoleIdx } }));
         renderGateModal();
       });
     });
@@ -946,6 +1000,9 @@
 
   // ================= 彈窗 2：業主材質選配中心（方案檢視、送出狀態、即時 3D 選材） =================
   function openMatOptStudio() {
+    state.gateOpen = false;
+    state.studioOpen = true;
+    document.body.classList.remove("mo-dock-open");
     renderStudioModal();
   }
 
@@ -1188,15 +1245,62 @@
     loadOptionThumbnails(root);
   }
 
-  // 攔截首頁「進行下一步動作」的點擊事件，彈出符合 UI 風格的使用者與密碼驗證視窗
+  // 攔截首頁「進行下一步動作」＋ 監聽 3D 輪轉視窗捲動與角色切換雙向同步
   function installEntryGateInterceptor() {
+    // 1. 左側 3D 輪轉切換角色時，右側登入面板即時同步（不覆蓋已填寫內容）
+    window.addEventListener("revitsync:carousel-change", e => {
+      const idx = e && e.detail && typeof e.detail.roleIdx === "number" ? e.detail.roleIdx : null;
+      if (idx === null || idx === state.selectedRoleIdx) return;
+      const hostEl = document.getElementById("moHostInput");
+      const codeEl = document.getElementById("moCodeInput");
+      const userEl = document.getElementById("moUserInput");
+      const pinEl = document.getElementById("moTeamPinInput");
+      if (hostEl) state.host = hostEl.value.trim();
+      if (codeEl) state.code = normalizeCode(codeEl.value);
+      if (userEl) state.userName = userEl.value.trim();
+      if (pinEl) state.teamPin = pinEl.value;
+      state.selectedRoleIdx = idx;
+      if (state.gateOpen) {
+        state.errorMsg = "";
+        renderGateModal();
+      }
+    });
+
+    // 2. 偵測使用者從首頁 VR 畫面往下滑到 3D 輪轉視窗時，自動於右側滑入不遮擋的帳號密碼登入面板
+    function attachRoleScrollSync() {
+      const entry = document.getElementById("entry");
+      if (!entry || entry.dataset.moScrollWired) return;
+      entry.dataset.moScrollWired = "1";
+      let scrollTimer = null;
+      const checkPosition = () => {
+        if (entry.hidden || state.studioOpen) return;
+        const rolesSec = document.getElementById("pRolesSection");
+        if (!rolesSec) return;
+        const rect = rolesSec.getBoundingClientRect();
+        const inRolesZone = rect.top < window.innerHeight * 0.52 && rect.bottom > window.innerHeight * 0.35;
+        if (inRolesZone && !state.gateOpen && !state.userDismissedDock && !state.gateUnlocked) {
+          const centerEl = document.querySelector(".p-car-card[data-pos='center']");
+          const liveIdx = centerEl ? Number(centerEl.dataset.carIdx) : state.selectedRoleIdx;
+          openGateModal(null, Number.isFinite(liveIdx) ? liveIdx : 0, { fromCarousel: true });
+        } else if (!inRolesZone && state.gateOpen && !state.pendingTarget && rect.top > window.innerHeight * 0.68) {
+          // 滾回頂部 VR 展示畫面時自動收起右側面板，保持首頁滿版純淨
+          closeAllModals(false);
+        }
+      };
+      entry.addEventListener("scroll", () => {
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(checkPosition, 60);
+      }, { passive: true });
+    }
+    attachRoleScrollSync();
+
+    // 3. 攔截首頁會進入下一步操作的點擊事件
     document.addEventListener("click", e => {
       if (state.gateUnlocked || state.replayingAction) return;
       const entry = document.getElementById("entry");
       if (!entry || entry.hidden) return;
       if (e.target.closest("#matoptRoot,#matoptFabBtn")) return;
 
-      // 攔截首頁會進入下一步操作的元素（角色卡片、啟動工作區、匯入模型、從下拉選單進入角色或匯入、Lightbox 進入 VR）
       const trigger = e.target.closest(
         "[data-enter-role],[data-dd-role],#pQuickModel,#pHeroImport,#pBandImportBtn,#ddOpenImport,#ddOpenModel4d,#pLbEnterVr"
       );
@@ -1211,12 +1315,20 @@
       else if (trigger.hasAttribute("data-dd-role")) preRole = Number(trigger.getAttribute("data-dd-role"));
       else if (trigger.id === "pQuickModel" || trigger.id === "ddOpenModel4d") preRole = 3;
 
+      state.userDismissedDock = false;
+      const rolesSec = document.getElementById("pRolesSection");
+      if (rolesSec) {
+        const rect = rolesSec.getBoundingClientRect();
+        if (rect.top > window.innerHeight * 0.55 || rect.bottom < 120) {
+          rolesSec.scrollIntoView({ behavior: "smooth" });
+        }
+      }
       openGateModal(trigger, preRole);
     }, true);
 
     document.addEventListener("keydown", e => {
       if (e.key === "Escape" && document.getElementById("matoptRoot")?.innerHTML) {
-        closeAllModals();
+        closeAllModals(true);
       }
     });
   }
@@ -1230,8 +1342,7 @@
 
     // 若使用者透過帶參數連結進入，已立即清除網址列參數，直接自動驗證並開啟材質選配方案
     if (cameFromLink && state.host && isValidCode(state.code)) {
-      state.selectedRoleIdx = 0;
-      renderGateModal();
+      openGateModal(null, 0);
       const ok = await fetchPackAndResult();
       if (ok) openMatOptStudio();
       else renderGateModal();

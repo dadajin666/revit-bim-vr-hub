@@ -385,38 +385,6 @@ window.startHub = function (api) {
         </button>
       </section>
 
-      <section class="p-renders-band" id="pRendersSection" aria-label="Architectural Render Gallery">
-        <div class="p-renders-inner">
-          <div class="p-renders-head">
-            <h2>${esc(t("rendersTitle"))}</h2>
-            <p>${esc(t("rendersSub"))}</p>
-          </div>
-          <div class="p-render-grid">
-            ${renderCards.map(rc => `
-              <button type="button" class="p-render-card" data-open-render="${rc.idx}">
-                <div class="p-render-media">
-                  <img src="${esc(rc.img)}" alt="${esc(rc.title)}" loading="lazy" />
-                </div>
-                <div class="p-render-scrim"></div>
-                <div class="p-render-top">
-                  <span class="p-render-cat">${esc(rc.cat)}</span>
-                </div>
-                <div class="p-render-bottom">
-                  <div class="p-render-copy">
-                    <h3>${esc(rc.title)}</h3>
-                    <p>${esc(rc.spec)}</p>
-                  </div>
-                  <span class="p-render-cta" aria-hidden="true">
-                    <span>${esc(t("renderInspect"))}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
-                  </span>
-                </div>
-              </button>
-            `).join("")}
-          </div>
-        </div>
-      </section>
-
       <section class="p-roles-band" id="pRolesSection" aria-label="Stakeholder Access">
         <div class="p-roles-head-band">
           <div class="p-roles-inner p-roles-head">
@@ -473,6 +441,38 @@ window.startHub = function (api) {
               </div>
               <p class="p-car-helper">${esc(t("roleRotateHint"))}</p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="p-renders-band" id="pRendersSection" aria-label="Architectural Render Gallery">
+        <div class="p-renders-inner">
+          <div class="p-renders-head">
+            <h2>${esc(t("rendersTitle"))}</h2>
+            <p>${esc(t("rendersSub"))}</p>
+          </div>
+          <div class="p-render-grid">
+            ${renderCards.map(rc => `
+              <button type="button" class="p-render-card" data-open-render="${rc.idx}">
+                <div class="p-render-media">
+                  <img src="${esc(rc.img)}" alt="${esc(rc.title)}" loading="lazy" />
+                </div>
+                <div class="p-render-scrim"></div>
+                <div class="p-render-top">
+                  <span class="p-render-cat">${esc(rc.cat)}</span>
+                </div>
+                <div class="p-render-bottom">
+                  <div class="p-render-copy">
+                    <h3>${esc(rc.title)}</h3>
+                    <p>${esc(rc.spec)}</p>
+                  </div>
+                  <span class="p-render-cta" aria-hidden="true">
+                    <span>${esc(t("renderInspect"))}</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
+                  </span>
+                </div>
+              </button>
+            `).join("")}
           </div>
         </div>
       </section>
@@ -657,7 +657,7 @@ window.startHub = function (api) {
     const scrollToRenders = () => $("pRendersSection").scrollIntoView({ behavior: "smooth" });
     $("pScrollToRoles").onclick = scrollToRoles;
     $("pJumpRolesTop").onclick = scrollToRoles;
-    $("pScrollCue").onclick = scrollToRenders;
+    $("pScrollCue").onclick = scrollToRoles;
     $("pQuickModel").onclick = () => enterAsRole(3, "model");
     $("pHeroImport").onclick = () => api.openImportModal();
     $("pBandImportBtn").onclick = () => api.openImportModal();
@@ -682,8 +682,16 @@ window.startHub = function (api) {
         dot.classList.toggle("active", active);
         dot.setAttribute("aria-selected", String(active));
       });
+      window.dispatchEvent(new CustomEvent("revitsync:carousel-change", { detail: { roleIdx: activeCarouselIdx } }));
     }
     updateCarousel(activeCarouselIdx);
+
+    window.addEventListener("revitsync:set-carousel-role", e => {
+      const idx = e && e.detail && typeof e.detail.roleIdx === "number" ? e.detail.roleIdx : null;
+      if (idx !== null && !entry.hidden && entry.contains(roleTrack)) {
+        updateCarousel(idx);
+      }
+    });
 
     $("pRolePrev").onclick = () => updateCarousel(activeCarouselIdx - 1);
     $("pRoleNext").onclick = () => updateCarousel(activeCarouselIdx + 1);

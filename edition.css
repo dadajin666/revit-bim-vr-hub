@@ -453,11 +453,25 @@ body{background:var(--obsidian);color:var(--ink);font-size:14px}
 
 /* Section 3: White-to-Obsidian 3D Spatial Rotating Role Carousel (visionOS Coverflow) */
 .p-roles-band{background:#0b0c10}
-.p-roles-head-band{background:#ffffff;padding:clamp(44px,6.5vh,78px) clamp(20px,4.5vw,72px) clamp(32px,4.5vh,52px)}
+.p-roles-head-band{background:#ffffff;padding:clamp(44px,6.5vh,78px) clamp(20px,4.5vw,72px) clamp(32px,4.5vh,52px);transition:padding-right .32s cubic-bezier(.16,1,.3,1)}
 .p-roles-grid-band{
   background:radial-gradient(ellipse 75% 60% at 50% 42%,#191d28 0%,#0b0c10 72%);
   padding:clamp(42px,6vh,72px) clamp(16px,4vw,64px) clamp(58px,8vh,96px);
   overflow:hidden;
+  transition:padding-right .32s cubic-bezier(.16,1,.3,1);
+}
+body.mo-dock-open .p-roles-head-band,
+body.mo-dock-open .p-roles-grid-band{
+  padding-right:clamp(396px,35vw,440px);
+}
+body.mo-dock-open .p-car-card{
+  width:min(420px,50vw);
+}
+body.mo-dock-open .p-car-card[data-pos="left"]{
+  transform:translate3d(-56%,0,20px) rotateY(26deg) scale(.8);
+}
+body.mo-dock-open .p-car-card[data-pos="right"]{
+  transform:translate3d(56%,0,20px) rotateY(-26deg) scale(.8);
 }
 .p-roles-inner{max-width:1280px;margin:0 auto}
 .p-roles-head{text-align:center;margin:0 auto}
